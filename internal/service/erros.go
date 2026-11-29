@@ -28,6 +28,22 @@ func (e *RegraDeNegocioError) Error() string {
 	return e.Mensagem
 }
 
+type NaoAutenticadoError struct {
+	Mensagem string
+}
+
+func (e *NaoAutenticadoError) Error() string {
+	return e.Mensagem
+}
+
+type SemPermissaoError struct {
+	Mensagem string
+}
+
+func (e *SemPermissaoError) Error() string {
+	return e.Mensagem
+}
+
 // ProdutoNaoEncontrado é o "não encontrado" próprio de produto.
 func ProdutoNaoEncontrado(id int64) *RecursoNaoEncontradoError {
 	return &RecursoNaoEncontradoError{Mensagem: fmt.Sprintf("Produto não encontrado: %d", id)}

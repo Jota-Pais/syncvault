@@ -23,6 +23,14 @@ import (
 // @version     1.0
 // @description Estoque único para uma loja que vende no balcão, no Mercado Livre e na Shopee: toda venda, de qualquer canal, desconta do mesmo estoque. Dinheiro sempre em centavos (R$ 109,90 = 10990).
 // @BasePath    /
+//
+// Faz aparecer o botão Authorize no Swagger UI: o token do POST /auth/login vai
+// no cabeçalho Authorization, no formato "Bearer <token>".
+//
+// @securityDefinitions.apikey BearerAuth
+// @in                         header
+// @name                       Authorization
+// @description                Cole o token do POST /auth/login com a palavra Bearer na frente. Exemplo: Bearer eyJhbGciOi...
 
 // RegistrarSwagger liga a rota que serve o Swagger UI e o contrato em JSON.
 func RegistrarSwagger(r *gin.Engine) {

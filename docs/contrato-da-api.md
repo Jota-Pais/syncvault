@@ -50,6 +50,14 @@ As regras são conferidas nesta ordem, e a primeira que falhar barra a venda:
 2. **R1**: a quantidade não pode passar do estoque do produto.
 3. **R3**: a venda não pode deixar o estoque abaixo do estoque de segurança do canal.
 
+### Autenticação
+
+`POST /auth/login` é a única rota desta seção. Quem entra recebe um token e o envia, nas rotas protegidas, no cabeçalho `Authorization: Bearer <token>`.
+
+| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
+|---|---|---|---|---|---|---|---|
+| `POST` | `/auth/login` | Confere o e-mail e a senha e devolve o token | `LoginRequestDTO` | `TokenResponseDTO` | `200` | `400`, `401` | sim |
+
 ## DTOs
 
 O que entra não é igual ao que sai: o cliente não envia `id` nem os campos que a API decide ou calcula.
@@ -62,6 +70,9 @@ O que entra não é igual ao que sai: o cliente não envia `id` nem os campos qu
 | `CanalResponseDTO` | saída | `id`, `nome`, `taxaPercentual`, `estoqueSeguranca` | Nenhuma |
 | `VendaRequestDTO` | entrada | `produtoId`, `canalId`, `quantidade`, `precoUnitarioCentavos` | os quatro obrigatórios; `quantidade` e `precoUnitarioCentavos` maiores que zero |
 | `VendaResponseDTO` | saída | `id`, `produto`, `canal`, `quantidade`, `precoUnitarioCentavos`, `recebidoCentavos`, `vendidaEm` | Nenhuma. `produto` e `canal` voltam completos, e o `produto` já com o estoque depois da venda. `recebidoCentavos` é calculado pela API: o total da venda menos a taxa do canal, arredondado para baixo. `vendidaEm` é o momento em que a API registrou a venda |
+| `LoginRequestDTO` | entrada | `email`, `senha` | os dois obrigatórios; `email` no formato de um e-mail |
+| `UsuarioResponseDTO` | saída | `id`, `nome`, `email`, `papel` | Nenhuma. Nunca leva a senha nem o hash. `papel` é `LOJISTA` ou `VENDEDOR` |
+| `TokenResponseDTO` | saída | `token`, `tipo`, `expiraEm`, `usuario` | Nenhuma. `tipo` é sempre `Bearer`, e `usuario` é um `UsuarioResponseDTO` |
 
 ## Exemplos
 
@@ -133,6 +144,28 @@ Resposta, `201 Created`:
 
 O Mercado Livre fica com 16% de R$ 109,90, e a loja recebe R$ 92,31. O estoque do casaco caiu de 5 para 4, e esse é o mesmo estoque que o Balcão e a Shopee enxergam.
 
+### `POST /auth/login` (funciona)
+
+Requisição, com o lojista de teste:
+
+```json
+{
+  "email": "lojista@syncvault.local",
+  "senha": "lojista123"
+}
+```
+
+Resposta, `200 OK`. O `token` é o que vai no cabeçalho `Authorization: Bearer <token>` das rotas protegidas, e `expiraEm` diz até quando ele vale. A resposta mostra quem entrou, mas nunca a senha:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tipo": "Bearer",
+  "expiraEm": "2026-10-20T20:30:00-03:00",
+  "usuario": { "id": 1, "nome": "Lojista", "email": "lojista@syncvault.local", "papel": "LOJISTA" }
+}
+```
+
 ## Erros
 
 Todo erro sai no mesmo formato. Este é o `404` de `GET /produtos/999`:
@@ -171,8 +204,23 @@ As mensagens das outras duas regras, com o mesmo casaco:
 | R3 | Há 3 casacos e o Mercado Livre tenta vender 2 | `R3: o canal Mercado Livre não vende as últimas 2 unidades: há 3 em estoque, então ele vende no máximo 1` |
 | R1 | Duas vendas disputam o mesmo casaco e a outra desconta o estoque primeiro | `R1: outra venda deste produto descontou o estoque ao mesmo tempo; confira o estoque e tente de novo` |
 
+No login, e-mail que não existe e senha errada dão a mesma resposta, para quem tenta entrar não descobrir quais e-mails têm conta. Este é o `401` de `POST /auth/login`, que também leva o cabeçalho `WWW-Authenticate: Bearer`:
+
+```json
+{
+  "status": 401,
+  "erro": "Unauthorized",
+  "mensagem": "E-mail ou senha inválidos",
+  "caminho": "/auth/login",
+  "timestamp": "2026-10-20T19:30:00-03:00",
+  "campos": []
+}
+```
+
 | Status | Quando acontece neste projeto |
 |---|---|
 | `400` | JSON ilegível, campo inválido no DTO de entrada ou id do caminho que não é número (`/produtos/abc`) |
 | `400` | Regra R1, R2 ou R3 violada. A `mensagem` explica a regra |
+| `401` | Login com e-mail ou senha errados, ou rota protegida sem token, com token inválido ou expirado. A resposta leva o cabeçalho `WWW-Authenticate: Bearer` |
+| `403` | Token válido, mas o papel do usuário (`LOJISTA` ou `VENDEDOR`) não pode usar a rota |
 | `404` | Id de produto ou de canal que não existe |

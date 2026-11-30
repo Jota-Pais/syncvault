@@ -4,7 +4,7 @@ O Mapper transforma o DTO que chegou em entidade, e a entidade em DTO para devol
 
 | Método | O que converte | Usado em |
 |---|---|---|
-| `ParaEntidade(requisicao)` | DTO de entrada em entidade nova, ainda sem id | `POST` |
+| `ParaEntidade(requisicao)` | DTO de entrada em entidade nova, ainda sem id | `POST` e `PUT` |
 | `ParaResposta(entidade)` | Entidade em DTO de saída | Toda resposta |
 | `ParaRespostaLista(entidades)` | Lista de entidades em lista de DTOs; sem item, sai `[]`, nunca `null` | `GET` de listagem |
 
@@ -13,5 +13,5 @@ O Mapper não consulta o banco e não tem regra de negócio. Quando a conversão
 | Arquivo | Situação |
 |---|---|
 | `produto_mapper.go` | Implementado |
-| `canal_mapper.go` | Em parte: só a conversão para a resposta, porque não há rota de cadastro de canal |
+| `canal_mapper.go` | Implementado |
 | `venda_mapper.go` | Implementado |

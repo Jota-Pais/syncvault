@@ -2,7 +2,7 @@
 
 Estoque único para uma loja que vende ao mesmo tempo no balcão, no Mercado Livre e na Shopee: toda venda, de qualquer canal, desconta do mesmo estoque, e o sistema barra a venda que daria prejuízo ou que deixaria um marketplace vender a última peça.
 
-Projeto da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1: arquitetura do backend.** Feito em **Go**, com a autorização do professor para usar outra linguagem. A seção [Go no lugar de Java](#go-no-lugar-de-java) mostra onde cada critério da revisão aparece no projeto.
+Projeto da disciplina de Backend (Engenharia de Software, SATC). **Entrega final: API completa, com a carta C4.** Feito em **Go**, com a autorização do professor para usar outra linguagem. A seção [Go no lugar de Java](#go-no-lugar-de-java) mostra onde cada critério da revisão aparece no projeto.
 
 ## Índice
 
@@ -43,13 +43,13 @@ Lojas pequenas que vendem no balcão e em marketplaces controlam o estoque de ca
 
 | # | Regra | Onde está no código | Rota que usa |
 |---|---|---|---|
-| R1 | Uma venda não pode passar do estoque do produto, mesmo com duas vendas chegando ao mesmo tempo pela última peça | `VendaService` (`conferirEstoque`) e `VendaRepository.SalvarDescontandoEstoque` | `POST /vendas` |
-| R2 | O preço, descontada a comissão do canal, não pode ficar abaixo do custo do produto: a loja não vende no prejuízo | `VendaService` (`conferirR2`) | `POST /vendas` |
-| R3 | Um marketplace não pode vender as últimas unidades do produto: cada canal tem um estoque de segurança, porque o marketplace atualiza o estoque com atraso. O balcão vende até a última | `VendaService` (`conferirEstoque`) e `VendaRepository.SalvarDescontandoEstoque` | `POST /vendas` |
+| R1 | Uma venda não pode passar do estoque do produto, mesmo com duas vendas chegando ao mesmo tempo pela última peça | `VendaService` (`conferirEstoque`) e `VendaRepository.SalvarDescontandoEstoque` | `POST /vendas` e `PUT /vendas/{id}` |
+| R2 | O preço, descontada a comissão do canal, não pode ficar abaixo do custo do produto: a loja não vende no prejuízo | `VendaService` (`conferirR2`) | `POST /vendas` e `PUT /vendas/{id}` |
+| R3 | Um marketplace não pode vender as últimas unidades do produto: cada canal tem um estoque de segurança, porque o marketplace atualiza o estoque com atraso. O balcão vende até a última | `VendaService` (`conferirEstoque`) e `VendaRepository.SalvarDescontandoEstoque` | `POST /vendas` e `PUT /vendas/{id}` |
 
-As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, a API devolve `400` com a regra explicada na mensagem.
+As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, a API devolve `400` com a regra explicada na mensagem. Na alteracao de uma venda (`PUT /vendas/{id}`) as tres valem de novo, contando que a quantidade da venda antiga volta para o estoque.
 
-**Fora do escopo:** a conexão automática com as APIs do Mercado Livre e da Shopee (nesta etapa, as vendas de lá são registradas pela API do SyncVault), o cadastro e a edição de canais (os três já nascem cadastrados), a reposição de estoque, a edição e a remoção de produtos e a tela de frontend.
+**Fora do escopo:** a conexao automatica com as APIs do Mercado Livre e da Shopee (as vendas de la sao registradas pela API do SyncVault) e a tela de frontend.
 
 ## Tecnologias
 
@@ -61,6 +61,7 @@ As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, 
 | Acesso ao banco | GORM |
 | Banco de dados | PostgreSQL 16, em Docker |
 | Migrations | golang-migrate |
+| Configuracao | Arquivo `.env` na raiz, lido pelo Docker Compose e pela API |
 | Autenticação | Token JWT (HS256) e senha com PBKDF2-SHA256, os dois só com a biblioteca padrão do Go |
 | Documentação da API | swaggo (Swagger UI) |
 | Execução | Docker Compose: o banco e a API, compilada pelo `Dockerfile` |
@@ -77,7 +78,9 @@ As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, 
 | `@Valid` com `@NotBlank`, `@Positive`... | `ShouldBindJSON` no Controller, com as tags `binding` dos DTOs (`required`, `gt=0`...) |
 | `record` como DTO | `struct` em `internal/dto`, separada da entidade |
 | `@Entity` e `@Table` | `struct` em `internal/model`, com as tags `gorm` (coluna de cada campo) e o método `TableName` |
-| `JpaRepository` | `struct` em `internal/repository` com `Salvar`, `ListarTodos` e `BuscarPorID` |
+| `JpaRepository` | `struct` em `internal/repository` com `Salvar`, `Listar`, `BuscarPorID`, `Atualizar` e `Remover` |
+| `Pageable` e `Page` | `PaginacaoDTO` (`page`, `size` e `sort` na query) e `PaginaDTO`, que responde no mesmo formato do Spring (`content`, `totalElements`, `totalPages`, `number` e `size`) |
+| `application.properties` | O arquivo `.env` da raiz, com o banco e o segredo do token |
 | Flyway (`V1__criar_livros.sql`) | golang-migrate (`000001_criar_produtos.up.sql`), aplicado quando a API sobe |
 | `ddl-auto=validate` | `config.ValidarEntidades`: se uma struct não bater com a tabela, a API não sobe e diz qual coluna falta |
 | Injeção de dependência do Spring | Construtores `NovoXxx`, chamados em `main.go` de baixo para cima: Repository e Mapper, Service, Controller |
@@ -92,10 +95,10 @@ As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, 
 |---|---|
 | P1 Sobe pelo README | [Como executar](#como-executar): só Docker, com `docker compose up -d --build`, que sobe o banco e a API sem precisar instalar Go |
 | P2 Camadas | Uma pasta por camada em `internal/`: `controller`, `service`, `mapper`, `repository`, `model` e `dto`, com os nomes da convenção (`ProdutoController`, `ProdutoService`...) |
-| P3 Banco e entidades | As 4 migrations em `migrations/` criam as tabelas e as chaves estrangeiras; as structs de `internal/model` batem com elas, e `config.ValidarEntidades` confere isso a cada subida. O GORM nunca cria tabela (não usamos `AutoMigrate`) |
+| P3 Banco e entidades | As migrations em `migrations/` criam as tabelas e as chaves estrangeiras; as structs de `internal/model` batem com elas, e `config.ValidarEntidades` confere isso a cada subida. O GORM nunca cria tabela (não usamos `AutoMigrate`) |
 | P4 DTOs | `internal/dto` tem o DTO de entrada, com as validações, e o de saída das três entidades. Nenhum arquivo de `internal/controller` importa `internal/model` |
 | P5 Estrutura completa e documentada | As três entidades têm Repository, Mapper, Service e Controller, ligados pelo construtor em `main.go`; todo arquivo de `internal/` começa com o cabeçalho `CAMADA`, `RESPONSABILIDADE` e `SITUAÇÃO`; o [mapa da estrutura](#arquitetura) lista todos |
-| P6 API simples | `POST /produtos`, `GET /produtos` e `GET /produtos/{id}`: campo inválido devolve `400`, e id que não existe devolve `404` pelo `ProdutoNaoEncontrado` do Service |
+| P6 API simples | CRUD completo de produtos, canais e vendas (`POST`, `GET`, `GET /{id}`, `PUT` e `DELETE`): campo inválido devolve `400`, e id que não existe devolve `404` pelo `ProdutoNaoEncontrado` do Service |
 | P7 Regras implementadas | R1, R2 e R3 no `VendaService`; regra violada lança `RegraDeNegocioError`, que vira `400` |
 | P8 Regras que atendem ao tema | Ver [O problema](#o-problema): as três regras nascem dos prejuízos de vender em vários canais com estoque separado |
 | P9 Código igual ao desenho | As colunas de `docs/modelo-de-dominio.md` são as das migrations e das structs; as rotas de `docs/contrato-da-api.md` são as dos Controllers |
@@ -110,8 +113,9 @@ A API é organizada em camadas. Uma requisição entra pelo Controller, passa pe
 | Entidade | Migration | Model | Repository | DTOs | Mapper | Service | Controller |
 |---|---|---|---|---|---|---|---|
 | Produto | `000001_criar_produtos.up.sql`, pronta | `Produto`, pronta | `ProdutoRepository`, pronto | `ProdutoRequestDTO`, `ProdutoResponseDTO`, prontos | `ProdutoMapper`, implementado | `ProdutoService`, implementado | `ProdutoController`, implementado |
-| Canal | `000002_criar_canais.up.sql` e `000004_cadastrar_canais.up.sql`, prontas | `Canal`, pronta | `CanalRepository`, pronto | `CanalRequestDTO`, `CanalResponseDTO`, prontos | `CanalMapper`, em parte: só a conversão para a resposta | `CanalService`, em parte: só a listagem | `CanalController`, em parte: só `GET /canais` |
-| Venda | `000003_criar_vendas.up.sql`, pronta | `Venda`, pronta | `VendaRepository`, pronto | `VendaRequestDTO`, `VendaResponseDTO`, prontos | `VendaMapper`, implementado | `VendaService`, implementado (R1, R2 e R3) | `VendaController`, em parte: só `POST /vendas` |
+| Canal | `000002_criar_canais.up.sql` e `000004_cadastrar_canais.up.sql`, prontas | `Canal`, pronta | `CanalRepository`, pronto | `CanalRequestDTO`, `CanalResponseDTO`, prontos | `CanalMapper`, implementado | `CanalService`, implementado | `CanalController`, implementado |
+| Venda | `000003_criar_vendas.up.sql` e `000007_vendedor_na_venda.up.sql`, prontas | `Venda`, pronta | `VendaRepository`, pronto | `VendaRequestDTO`, `VendaResponseDTO`, prontos | `VendaMapper`, implementado | `VendaService`, implementado (R1, R2 e R3) | `VendaController`, implementado |
+| Usuario | `000005_criar_usuarios.up.sql` e `000006_cadastrar_usuarios.up.sql`, prontas | `Usuario`, pronta | `UsuarioRepository`, pronto | `LoginRequestDTO`, `TokenResponseDTO`, prontos | Nenhum | `AuthService` e `TokenService`, implementados | `AuthController`, implementado |
 
 Os arquivos de cada entidade ficam em `internal/<camada>/`, com o nome da entidade: `internal/service/venda_service.go`, por exemplo. Também fazem parte do projeto, sem ser de uma entidade só:
 
@@ -119,6 +123,8 @@ Os arquivos de cada entidade ficam em `internal/<camada>/`, com o nome da entida
 |---|---|
 | `Dockerfile` | Monta a imagem da API: compila o Go numa etapa e deixa só o executável e as migrations na imagem final |
 | `docker-compose.yml` | Sobe o banco e a API; a API só liga depois que o banco está pronto |
+| `.env` | As variaveis do ambiente local: banco, usuario, senha, `DATABASE_URL` e `JWT_SECRET`. So valores de desenvolvimento |
+| `internal/config/env.go` | Le o `.env` quando a API roda com `go run` |
 | `main.go` | Liga tudo: conecta no banco, roda as migrations, confere as entidades, monta as camadas e sobe a API na porta 8080 |
 | `internal/config/database.go` | Abre a conexão com o PostgreSQL |
 | `internal/config/migrations.go` | Aplica as migrations que ainda não rodaram |
@@ -127,10 +133,15 @@ Os arquivos de cada entidade ficam em `internal/<camada>/`, com o nome da entida
 | `swagger/` | O contrato OpenAPI gerado pelo `swag` a partir dos comentários `@` dos Controllers. Não se edita à mão |
 | `internal/service/erros.go` | Os erros do domínio: não encontrado (`404`) e regra violada (`400`) |
 | `internal/controller/parametros.go` | Lê o `{id}` do caminho; um id que não é número vira `400` |
-| `internal/controller/tratamento_de_erros.go` | `TratarErros`: transforma cada erro das rotas em `400`, `404` ou `500` no formato `ErroDTO` |
+| `internal/controller/rotas.go` | Junta o token e o papel exigido na frente de cada rota de escrita |
+| `internal/middleware/auth.go` | `Autenticar` confere o token (`401`) e `ExigirPapel` confere o papel (`403`) |
+| `internal/dto/pagina_dto.go` | `PaginacaoDTO` e `PaginaDTO`, a paginacao das listagens |
+| `internal/service/paginacao.go` | Confere o `sort` contra a lista de campos aceitos e monta a pagina |
+| `internal/repository/paginacao.go` | Conta o total e busca so a pagina pedida |
+| `internal/controller/tratamento_de_erros.go` | `TratarErros`: transforma cada erro das rotas em `400`, `401`, `403`, `404` ou `500` no formato `ErroDTO` |
 | `internal/dto/erro.go` | `ErroDTO` e `CampoErroDTO`, o formato único de erro |
 
-Canal não tem rota de cadastro porque os três canais nascem com a migration 4, e canal quase nunca muda. O `CanalRequestDTO` existe para quando houver esse cadastro.
+Os tres canais (Balcao, Mercado Livre e Shopee) nascem com a migration 4, e o lojista pode cadastrar outros ou mudar a taxa pela API.
 
 ## Entidades
 
@@ -144,16 +155,26 @@ Atributos, tipos e o diagrama das tabelas estão em [docs/modelo-de-dominio.md](
 
 ## Rotas
 
-### As que já funcionam
+Coluna **Token**: quem pode usar a rota. As rotas de leitura (`GET`) sao abertas.
 
-| Verbo | Caminho | O que faz | Regra | Sucesso | Erros |
-|---|---|---|---|---|---|
-| `POST` | `/auth/login` | Confere o email e a senha e devolve o token | Nenhuma | `200` | `400`, `401` |
-| `POST` | `/produtos` | Cadastra um produto com o estoque inicial. Precisa do token do lojista | Nenhuma | `201` | `400`, `401`, `403` |
-| `GET` | `/produtos` | Lista os produtos, com o estoque atual | Nenhuma | `200` | Nenhum |
-| `GET` | `/produtos/{id}` | Busca um produto pelo id | Nenhuma | `200` | `400`, `404` |
-| `GET` | `/canais` | Lista os canais, com a taxa e o estoque de segurança | Nenhuma | `200` | Nenhum |
-| `POST` | `/vendas` | Registra uma venda e desconta do estoque único. Precisa do token do lojista ou do vendedor | R1, R2 e R3 | `201` | `400`, `401`, `403`, `404` |
+| Verbo | Caminho | O que faz | Regra | Token | Sucesso | Erros |
+|---|---|---|---|---|---|---|
+| `POST` | `/auth/login` | Confere o email e a senha e devolve o token | Nenhuma | Nenhum | `200` | `400`, `401` |
+| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | Nenhuma | Lojista | `201` | `400`, `401`, `403` |
+| `GET` | `/produtos` | Lista os produtos em paginas, com o estoque atual. Filtros: `nome` e `estoqueMax` | Nenhuma | Nenhum | `200` | `400` |
+| `GET` | `/produtos/{id}` | Busca um produto pelo id | Nenhuma | Nenhum | `200` | `400`, `404` |
+| `PUT` | `/produtos/{id}` | Altera nome, custo e estoque do produto | Nenhuma | Lojista | `200` | `400`, `401`, `403`, `404` |
+| `DELETE` | `/produtos/{id}` | Remove o produto. Produto com venda nao sai, para o historico ficar inteiro | Nenhuma | Lojista | `204` | `400`, `401`, `403`, `404` |
+| `POST` | `/canais` | Cadastra um canal, com a taxa e o estoque de seguranca | Nenhuma | Lojista | `201` | `400`, `401`, `403` |
+| `GET` | `/canais` | Lista os canais em paginas, com a taxa e o estoque de segurança. Filtro: `nome` | Nenhuma | Nenhum | `200` | `400` |
+| `GET` | `/canais/{id}` | Busca um canal pelo id | Nenhuma | Nenhum | `200` | `400`, `404` |
+| `PUT` | `/canais/{id}` | Altera o canal, por exemplo quando o marketplace muda a comissao | Nenhuma | Lojista | `200` | `400`, `401`, `403`, `404` |
+| `DELETE` | `/canais/{id}` | Remove o canal. Canal com venda nao sai | Nenhuma | Lojista | `204` | `400`, `401`, `403`, `404` |
+| `POST` | `/vendas` | Registra uma venda e desconta do estoque único | R1, R2 e R3 | Lojista ou vendedor | `201` | `400`, `401`, `403`, `404` |
+| `GET` | `/vendas` | Lista as vendas em paginas, com produto e canal completos. Filtros: `produtoId`, `canalId`, `vendedorId`, `de` e `ate` | Nenhuma | Nenhum | `200` | `400` |
+| `GET` | `/vendas/{id}` | Busca uma venda pelo id | Nenhuma | Nenhum | `200` | `400`, `404` |
+| `PUT` | `/vendas/{id}` | Corrige a venda e acerta o estoque: devolve a quantidade antiga e desconta a nova | R1, R2 e R3 | Lojista | `200` | `400`, `401`, `403`, `404` |
+| `DELETE` | `/vendas/{id}` | Desfaz a venda e devolve a quantidade ao estoque | Nenhuma | Lojista | `204` | `400`, `401`, `403`, `404` |
 
 Exemplo de requisição:
 
@@ -200,14 +221,44 @@ Todo erro sai no mesmo formato. Este é o `400` da regra R2, quando alguém tent
 
 Um campo inválido também devolve `400`, com a lista `campos` dizendo qual campo corrigir. Um produto ou canal que não existe devolve `404`.
 
-### As planejadas
+### Paginacao, ordenacao e filtros
 
-Estão no contrato, mas ainda não respondem.
+As tres listagens (`GET /produtos`, `GET /canais` e `GET /vendas`) respondem em paginas, como o `Pageable` do Spring. Tudo vai na query e tudo e opcional:
 
-| Recurso | O que vai fazer |
-|---|---|
-| `GET /canais/{id}` | Buscar um canal |
-| `GET /vendas` e `GET /vendas/{id}` | Listar e buscar as vendas de todos os canais |
+| Parametro | O que faz | Padrao |
+|---|---|---|
+| `page` | Numero da pagina, comecando em 0 | `0` |
+| `size` | Itens por pagina, de 1 a 100 | `20` |
+| `sort` | Campo e direcao, como `nome,asc` ou `estoque,desc` | `id,asc` |
+
+O `sort` so aceita os campos da lista de cada recurso, e qualquer outro devolve `400`. Assim nada que o cliente escreve entra direto no SQL.
+
+| Recurso | Campos do `sort` | Filtros |
+|---|---|---|
+| `/produtos` | `id`, `nome`, `custoCentavos`, `estoque` | `nome` (parte do nome, sem diferenciar maiusculas) e `estoqueMax` (estoque ate este valor) |
+| `/canais` | `id`, `nome`, `taxaPercentual`, `estoqueSeguranca` | `nome` |
+| `/vendas` | `id`, `quantidade`, `precoUnitarioCentavos`, `vendidaEm` | `produtoId`, `canalId`, `vendedorId`, `de` e `ate` (datas no formato `AAAA-MM-DD`, com as duas pontas incluidas) |
+
+Exemplo: os produtos com ate 3 unidades, do menor estoque para o maior.
+
+```http
+GET /produtos?estoqueMax=3&sort=estoque,asc&page=0&size=2
+```
+
+Resposta, `200 OK`:
+
+```json
+{
+  "content": [
+    { "id": 3, "nome": "Camisa", "custoCentavos": 7000, "estoque": 1 },
+    { "id": 1, "nome": "Casaco corta-vento", "custoCentavos": 6000, "estoque": 3 }
+  ],
+  "totalElements": 2,
+  "totalPages": 1,
+  "number": 0,
+  "size": 2
+}
+```
 
 O contrato completo, com todas as rotas e os DTOs, está em [docs/contrato-da-api.md](docs/contrato-da-api.md).
 
@@ -220,7 +271,7 @@ A carta-desafio do grupo é a **C4, Guardião**: só quem entrou no sistema usa 
 | `401` | E-mail ou senha errados no login, ou rota protegida sem token, com token inválido ou expirado |
 | `403` | Token válido, mas o papel do usuário não pode usar a rota |
 
-Existem dois papéis. O **lojista** cadastra produtos e registra vendas, e o **vendedor** só registra vendas. As rotas de leitura (`GET`) continuam abertas.
+Existem dois papéis. O **lojista** pode tudo: cadastrar, alterar e remover produtos, canais e vendas. O **vendedor** só registra vendas, e recebe `403` nas outras rotas de escrita. As rotas de leitura (`GET`) continuam abertas.
 
 ### Usuários de teste
 
@@ -299,7 +350,9 @@ O último comando faz tudo:
 1. monta a imagem da API pelo `Dockerfile`, compilando o código Go dentro do Docker;
 2. sobe o PostgreSQL, na porta 5439;
 3. espera o banco ficar pronto e sobe a API, na porta 8080;
-4. a API aplica as migrations sozinha: cria as tabelas e cadastra os três canais.
+4. a API aplica as migrations sozinha: cria as tabelas e cadastra os três canais e os dois usuarios de teste.
+
+O banco, o usuario, a senha e o segredo do token vem do arquivo `.env` da raiz, que ja esta no repositorio. Nao precisa criar nem mudar nada.
 
 Na primeira vez, ele demora de 2 a 5 minutos, porque baixa a imagem do Go e as bibliotecas. Nas próximas, leva segundos.
 
@@ -357,12 +410,12 @@ docker compose up -d postgres   # só o banco, na porta 5439
 go run .                        # aplica as migrations e sobe a API na porta 8080
 ```
 
-Se a API do Docker estiver ligada, ela ocupa a porta 8080: pare antes com `docker compose stop api`. No Windows, o firewall pode perguntar se permite o acesso do `go run`: pode permitir na rede privada.
+O `go run` tambem le o `.env`, entao usa o mesmo banco e o mesmo segredo do Docker. Se a API do Docker estiver ligada, ela ocupa a porta 8080: pare antes com `docker compose stop api`. No Windows, o firewall pode perguntar se permite o acesso do `go run`: pode permitir na rede privada.
 
 Quem mudar os comentários `@` de uma rota precisa gerar o Swagger de novo:
 
 ```bash
-go install github.com/swaggo/swag/cmd/swag@v1.16.4
+go install github.com/swaggo/swag/cmd/swag@v1.16.6
 swag init -g internal/config/swagger.go -o swagger --parseInternal --outputTypes go,json
 ```
 
@@ -372,11 +425,13 @@ swag init -g internal/config/swagger.go -o swagger --parseInternal --outputTypes
 |---|---|
 | Desenho | Completo: problema e regras neste README, modelo e contrato em `docs/` |
 | Estrutura | As 3 entidades têm migration, entidade, Repository, DTOs, Mapper, Service e Controller |
-| API e regras | Produtos com as 3 rotas da API simples; listagem de canais; venda com R1, R2 e R3 implementadas e testadas, inclusive com vendas simultâneas |
-| Erros | Todo `400` e `404` sai no formato `ErroDTO`, montado em um lugar só pelo `TratarErros` |
+| API e regras | CRUD completo de produtos, canais e vendas, e venda com R1, R2 e R3 implementadas e testadas, inclusive com vendas simultâneas e na alteracao da venda |
+| Listagens | Paginacao, ordenacao e filtros opcionais nas tres listagens |
+| Erros | Todo `400`, `401`, `403` e `404` sai no formato `ErroDTO`, montado em um lugar só pelo `TratarErros` |
 | Autenticacao | Login com token JWT, rotas de escrita protegidas por token e senha guardada so como hash |
+| Configuracao | Arquivo `.env` no repositorio, com os valores locais de desenvolvimento |
 
-**Ainda não funciona:** as rotas planejadas `GET /canais/{id}`, `GET /vendas` e `GET /vendas/{id}`, que nenhuma regra usa nesta etapa.
+Todas as rotas do contrato funcionam.
 
 ## Documentação
 

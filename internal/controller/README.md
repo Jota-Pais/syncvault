@@ -13,8 +13,10 @@ Cada entidade tem o seu Controller, com o método `RegistrarRotas`, que liga cad
 
 | Arquivo | Rotas |
 |---|---|
-| `produto_controller.go` | `POST /produtos`, `GET /produtos` e `GET /produtos/{id}` |
-| `canal_controller.go` | `GET /canais` |
-| `venda_controller.go` | `POST /vendas` |
+| `produto_controller.go` | `POST`, `GET`, `GET /{id}`, `PUT` e `DELETE` de `/produtos` |
+| `canal_controller.go` | `POST`, `GET`, `GET /{id}`, `PUT` e `DELETE` de `/canais` |
+| `venda_controller.go` | `POST`, `GET`, `GET /{id}`, `PUT` e `DELETE` de `/vendas` |
+| `auth_controller.go` | `POST /auth/login` |
+| `rotas.go` | `protegida`, que poe o token e o papel exigido na frente de uma rota de escrita |
 | `parametros.go` | Lê o `{id}` do caminho; um id que não é número vira `400` |
-| `tratamento_de_erros.go` | `TratarErros`, que transforma cada erro em `400`, `404` ou `500` no formato `ErroDTO` (o papel do `ApiExceptionHandler`) |
+| `tratamento_de_erros.go` | `TratarErros`, que transforma cada erro em `400`, `401`, `403`, `404` ou `500` no formato `ErroDTO` (o papel do `ApiExceptionHandler`) |

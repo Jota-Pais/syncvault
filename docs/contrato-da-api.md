@@ -10,45 +10,64 @@
 | Percentual | Número inteiro: `16` é 16% |
 | Data e hora | ISO 8601 com fuso horário: `2026-10-20T19:30:00-03:00` |
 | Erros | Sempre no formato `ErroDTO` (ver [Erros](#erros)) |
+| Listagens | Em paginas, com `page`, `size` e `sort` na query (ver [Paginacao](#paginacao-ordenacao-e-filtros)) |
+| Autenticacao | Rotas de escrita pedem `Authorization: Bearer <token>`. Coluna **Token** de cada tabela |
 | Documentação viva | `http://localhost:8080/swagger/index.html` |
 | Contrato OpenAPI, para importar no Postman | `http://localhost:8080/swagger/doc.json` |
 
 ## Rotas
 
-Coluna **Funciona**: `sim` para as rotas que já respondem nesta etapa: as três da API simples (produtos), a que as regras de negócio usam (`POST /vendas`) e a que mostra os ids dos canais.
+Todas as rotas abaixo funcionam. Coluna **Token**: quem pode usar a rota. Sem token, a rota de escrita devolve `401`, e com o papel errado devolve `403`.
 
 ### Produtos
 
-| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
+| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Token |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | `ProdutoRequestDTO` | `ProdutoResponseDTO` | `201` | `400`, `401`, `403` | sim |
-| `GET` | `/produtos` | Lista os produtos, com o estoque atual | Nenhuma | lista de `ProdutoResponseDTO` | `200` | Nenhum | sim |
-| `GET` | `/produtos/{id}` | Busca um produto | Nenhuma | `ProdutoResponseDTO` | `200` | `400`, `404` | sim |
+| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | `ProdutoRequestDTO` | `ProdutoResponseDTO` | `201` | `400`, `401`, `403` | Lojista |
+| `GET` | `/produtos` | Lista os produtos em paginas, com o estoque atual | `ProdutoFiltroDTO` na query | `PaginaDTO` de `ProdutoResponseDTO` | `200` | `400` | Nenhum |
+| `GET` | `/produtos/{id}` | Busca um produto | Nenhuma | `ProdutoResponseDTO` | `200` | `400`, `404` | Nenhum |
+| `PUT` | `/produtos/{id}` | Altera nome, custo e estoque | `ProdutoRequestDTO` | `ProdutoResponseDTO` | `200` | `400`, `401`, `403`, `404` | Lojista |
+| `DELETE` | `/produtos/{id}` | Remove o produto. Com venda registrada devolve `400` | Nenhuma | Nenhuma | `204` | `400`, `401`, `403`, `404` | Lojista |
 
 ### Canais
 
-Os canais já nascem cadastrados pela migration 4 (Balcão, Mercado Livre e Shopee), então não existe rota para criar canal. A listagem serve para quem usa a API descobrir o id de cada canal antes de registrar uma venda.
+Os canais Balcão, Mercado Livre e Shopee já nascem cadastrados pela migration 4. A listagem serve para quem usa a API descobrir o id de cada canal antes de registrar uma venda.
 
-| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
+| Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Token |
 |---|---|---|---|---|---|---|---|
-| `GET` | `/canais` | Lista os canais, com a taxa e o estoque de segurança de cada um | Nenhuma | lista de `CanalResponseDTO` | `200` | Nenhum | sim |
-| `GET` | `/canais/{id}` | Busca um canal | Nenhuma | `CanalResponseDTO` | `200` | `400`, `404` | não |
+| `POST` | `/canais` | Cadastra um canal | `CanalRequestDTO` | `CanalResponseDTO` | `201` | `400`, `401`, `403` | Lojista |
+| `GET` | `/canais` | Lista os canais em paginas, com a taxa e o estoque de segurança de cada um | `CanalFiltroDTO` na query | `PaginaDTO` de `CanalResponseDTO` | `200` | `400` | Nenhum |
+| `GET` | `/canais/{id}` | Busca um canal | Nenhuma | `CanalResponseDTO` | `200` | `400`, `404` | Nenhum |
+| `PUT` | `/canais/{id}` | Altera nome, taxa e estoque de segurança | `CanalRequestDTO` | `CanalResponseDTO` | `200` | `400`, `401`, `403`, `404` | Lojista |
+| `DELETE` | `/canais/{id}` | Remove o canal. Com venda registrada devolve `400` | Nenhuma | Nenhuma | `204` | `400`, `401`, `403`, `404` | Lojista |
 
 ### Vendas
 
-`POST /vendas` é onde moram as três regras de negócio do README.
+`POST /vendas` e `PUT /vendas/{id}` são onde moram as três regras de negócio do README.
 
-| Verbo | Caminho | O que faz | Regra | Entrada | Saída | Sucesso | Erros | Funciona |
+| Verbo | Caminho | O que faz | Regra | Entrada | Saída | Sucesso | Erros | Token |
 |---|---|---|---|---|---|---|---|---|
-| `POST` | `/vendas` | Registra uma venda e desconta a quantidade do estoque único | R1, R2 e R3 | `VendaRequestDTO` | `VendaResponseDTO` | `201` | `400`, `401`, `403`, `404` | sim |
-| `GET` | `/vendas` | Lista as vendas, de todos os canais | Nenhuma | Nenhuma | lista de `VendaResponseDTO` | `200` | Nenhum | não |
-| `GET` | `/vendas/{id}` | Busca uma venda | Nenhuma | Nenhuma | `VendaResponseDTO` | `200` | `400`, `404` | não |
+| `POST` | `/vendas` | Registra uma venda e desconta a quantidade do estoque único | R1, R2 e R3 | `VendaRequestDTO` | `VendaResponseDTO` | `201` | `400`, `401`, `403`, `404` | Lojista ou vendedor |
+| `GET` | `/vendas` | Lista as vendas de todos os canais em paginas | Nenhuma | `VendaFiltroDTO` na query | `PaginaDTO` de `VendaResponseDTO` | `200` | `400` | Nenhum |
+| `GET` | `/vendas/{id}` | Busca uma venda | Nenhuma | Nenhuma | `VendaResponseDTO` | `200` | `400`, `404` | Nenhum |
+| `PUT` | `/vendas/{id}` | Corrige a venda: devolve ao estoque a quantidade antiga e desconta a nova. Quem registrou e quando continuam os da venda original | R1, R2 e R3 | `VendaRequestDTO` | `VendaResponseDTO` | `200` | `400`, `401`, `403`, `404` | Lojista |
+| `DELETE` | `/vendas/{id}` | Desfaz a venda e devolve a quantidade ao estoque | Nenhuma | Nenhuma | Nenhuma | `204` | `400`, `401`, `403`, `404` | Lojista |
 
 As regras são conferidas nesta ordem, e a primeira que falhar barra a venda:
 
 1. **R2**: o preço, descontada a taxa do canal, não pode ficar abaixo do custo do produto.
 2. **R1**: a quantidade não pode passar do estoque do produto.
 3. **R3**: a venda não pode deixar o estoque abaixo do estoque de segurança do canal.
+
+### Paginacao, ordenacao e filtros
+
+As listagens recebem tudo pela query, e tudo e opcional: `page` (comeca em 0, padrao 0), `size` (de 1 a 100, padrao 20) e `sort` (`campo` ou `campo,asc` ou `campo,desc`, padrao `id,asc`). Um campo fora da lista do `sort`, uma direcao que nao e `asc` nem `desc` ou um numero invalido devolvem `400`.
+
+| Listagem | Campos do `sort` | Filtros |
+|---|---|---|
+| `GET /produtos` | `id`, `nome`, `custoCentavos`, `estoque` | `nome` (parte do nome, sem diferenciar maiusculas), `estoqueMax` |
+| `GET /canais` | `id`, `nome`, `taxaPercentual`, `estoqueSeguranca` | `nome` |
+| `GET /vendas` | `id`, `quantidade`, `precoUnitarioCentavos`, `vendidaEm` | `produtoId`, `canalId`, `vendedorId`, `de` e `ate` (`AAAA-MM-DD`, as duas pontas entram) |
 
 ### Autenticação
 
@@ -66,19 +85,24 @@ O que entra não é igual ao que sai: o cliente não envia `id` nem os campos qu
 |---|---|---|---|
 | `ProdutoRequestDTO` | entrada | `nome`, `custoCentavos`, `estoque` | os três obrigatórios; `nome` com até 255 caracteres; `custoCentavos` maior que zero; `estoque` zero ou mais |
 | `ProdutoResponseDTO` | saída | `id`, `nome`, `custoCentavos`, `estoque` | Nenhuma |
-| `CanalRequestDTO` | entrada | `nome`, `taxaPercentual`, `estoqueSeguranca` | os três obrigatórios; `nome` com até 100 caracteres; `taxaPercentual` de 0 a 100; `estoqueSeguranca` zero ou mais. Nenhuma rota usa nesta etapa: existe para quando houver cadastro de canal |
+| `CanalRequestDTO` | entrada | `nome`, `taxaPercentual`, `estoqueSeguranca` | os três obrigatórios; `nome` com até 100 caracteres; `taxaPercentual` de 0 a 100; `estoqueSeguranca` zero ou mais |
 | `CanalResponseDTO` | saída | `id`, `nome`, `taxaPercentual`, `estoqueSeguranca` | Nenhuma |
 | `VendaRequestDTO` | entrada | `produtoId`, `canalId`, `quantidade`, `precoUnitarioCentavos` | os quatro obrigatórios; `quantidade` e `precoUnitarioCentavos` maiores que zero |
 | `VendaResponseDTO` | saída | `id`, `produto`, `canal`, `quantidade`, `precoUnitarioCentavos`, `recebidoCentavos`, `vendidaEm`, `vendedorId` | Nenhuma. `produto` e `canal` voltam completos, e o `produto` já com o estoque depois da venda. `recebidoCentavos` é calculado pela API: o total da venda menos a taxa do canal, arredondado para baixo. `vendidaEm` é o momento em que a API registrou a venda. `vendedorId` vem do token de quem registrou a venda, nunca do corpo |
 | `LoginRequestDTO` | entrada | `email`, `senha` | os dois obrigatórios; `email` no formato de um e-mail |
 | `UsuarioResponseDTO` | saída | `id`, `nome`, `email`, `papel` | Nenhuma. Nunca leva a senha nem o hash. `papel` é `LOJISTA` ou `VENDEDOR` |
+| `PaginacaoDTO` | entrada, na query | `page`, `size`, `sort` | `page` zero ou mais, `size` de 1 a 100 e `sort` so com os campos da lista do recurso |
+| `ProdutoFiltroDTO` | entrada, na query | `PaginacaoDTO`, `nome`, `estoqueMax` | todos opcionais, `estoqueMax` zero ou mais |
+| `CanalFiltroDTO` | entrada, na query | `PaginacaoDTO`, `nome` | todos opcionais |
+| `VendaFiltroDTO` | entrada, na query | `PaginacaoDTO`, `produtoId`, `canalId`, `vendedorId`, `de`, `ate` | todos opcionais, ids maiores que zero, `de` e `ate` no formato `AAAA-MM-DD` |
+| `PaginaDTO` | saída | `content`, `totalElements`, `totalPages`, `number`, `size` | Nenhuma. O mesmo formato do `Page` do Spring: `content` e a lista da pagina |
 | `TokenResponseDTO` | saída | `token`, `tipo`, `expiraEm`, `usuario` | Nenhuma. `tipo` é sempre `Bearer`, e `usuario` é um `UsuarioResponseDTO` |
 
 ## Exemplos
 
 Os exemplos seguem uma história só: a loja cadastra um casaco e vende um pelo Mercado Livre.
 
-### `POST /produtos` (funciona)
+### `POST /produtos`
 
 Requisição:
 
@@ -101,19 +125,25 @@ Resposta, `201 Created`:
 }
 ```
 
-### `GET /canais` (funciona)
+### `GET /canais`
 
-Resposta, `200 OK`:
+Resposta, `200 OK`, já no formato de página:
 
 ```json
-[
-  { "id": 1, "nome": "Balcão", "taxaPercentual": 0, "estoqueSeguranca": 0 },
-  { "id": 2, "nome": "Mercado Livre", "taxaPercentual": 16, "estoqueSeguranca": 2 },
-  { "id": 3, "nome": "Shopee", "taxaPercentual": 20, "estoqueSeguranca": 2 }
-]
+{
+  "content": [
+    { "id": 1, "nome": "Balcão", "taxaPercentual": 0, "estoqueSeguranca": 0 },
+    { "id": 2, "nome": "Mercado Livre", "taxaPercentual": 16, "estoqueSeguranca": 2 },
+    { "id": 3, "nome": "Shopee", "taxaPercentual": 20, "estoqueSeguranca": 2 }
+  ],
+  "totalElements": 3,
+  "totalPages": 1,
+  "number": 0,
+  "size": 20
+}
 ```
 
-### `POST /vendas` (funciona)
+### `POST /vendas`
 
 Entram só os ids; produto e canal voltam completos.
 
@@ -145,7 +175,7 @@ Resposta, `201 Created`:
 
 O Mercado Livre fica com 16% de R$ 109,90, e a loja recebe R$ 92,31. O estoque do casaco caiu de 5 para 4, e esse é o mesmo estoque que o Balcão e a Shopee enxergam.
 
-### `POST /auth/login` (funciona)
+### `POST /auth/login`
 
 Requisição, com o lojista de teste:
 
@@ -221,7 +251,9 @@ No login, e-mail que não existe e senha errada dão a mesma resposta, para quem
 | Status | Quando acontece neste projeto |
 |---|---|
 | `400` | JSON ilegível, campo inválido no DTO de entrada ou id do caminho que não é número (`/produtos/abc`) |
+| `400` | Paginacao invalida: `size` fora de 1 a 100, `page` negativo ou `sort` com campo fora da lista |
+| `400` | Remover produto ou canal que tem venda registrada |
 | `400` | Regra R1, R2 ou R3 violada. A `mensagem` explica a regra |
 | `401` | Login com e-mail ou senha errados, ou rota protegida sem token, com token inválido ou expirado. A resposta leva o cabeçalho `WWW-Authenticate: Bearer` |
 | `403` | Token válido, mas o papel do usuário (`LOJISTA` ou `VENDEDOR`) não pode usar a rota |
-| `404` | Id de produto ou de canal que não existe |
+| `404` | Id de produto, canal ou venda que não existe |

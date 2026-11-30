@@ -16,7 +16,9 @@ Cada entidade tem um arquivo com os seus dois DTOs. Em Java seriam dois `record`
 
 | Arquivo | DTOs |
 |---|---|
-| `produto_dto.go` | `ProdutoRequestDTO` e `ProdutoResponseDTO` |
-| `canal_dto.go` | `CanalRequestDTO` (nenhuma rota usa nesta etapa) e `CanalResponseDTO` |
-| `venda_dto.go` | `VendaRequestDTO` e `VendaResponseDTO` |
+| `produto_dto.go` | `ProdutoRequestDTO`, `ProdutoResponseDTO` e `ProdutoFiltroDTO` |
+| `canal_dto.go` | `CanalRequestDTO`, `CanalResponseDTO` e `CanalFiltroDTO` |
+| `venda_dto.go` | `VendaRequestDTO`, `VendaResponseDTO` e `VendaFiltroDTO` |
+| `pagina_dto.go` | `PaginacaoDTO` (`page`, `size` e `sort` da query) e `PaginaDTO`, a pagina no formato do Spring |
+| `auth_dto.go` | `LoginRequestDTO`, `TokenResponseDTO` e `UsuarioResponseDTO` |
 | `erro.go` | `ErroDTO` e `CampoErroDTO`, o formato único de erro, e `NovoErro`, que monta um erro com a lista `campos` vazia |

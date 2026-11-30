@@ -13,6 +13,7 @@ Projeto da disciplina de Backend (Engenharia de Software, SATC). **Etapa 1: arqu
 - [Arquitetura](#arquitetura)
 - [Entidades](#entidades)
 - [Rotas](#rotas)
+- [Autenticação (carta C4)](#autenticação-carta-c4)
 - [Como executar](#como-executar)
 - [Situação do projeto](#situação-do-projeto)
 - [Documentação](#documentação)
@@ -48,7 +49,7 @@ Lojas pequenas que vendem no balcão e em marketplaces controlam o estoque de ca
 
 As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, a API devolve `400` com a regra explicada na mensagem.
 
-**Fora do escopo:** a conexão automática com as APIs do Mercado Livre e da Shopee (nesta etapa, as vendas de lá são registradas pela API do SyncVault), o cadastro e a edição de canais (os três já nascem cadastrados), a reposição de estoque, a edição e a remoção de produtos, login e tela de frontend.
+**Fora do escopo:** a conexão automática com as APIs do Mercado Livre e da Shopee (nesta etapa, as vendas de lá são registradas pela API do SyncVault), o cadastro e a edição de canais (os três já nascem cadastrados), a reposição de estoque, a edição e a remoção de produtos e a tela de frontend.
 
 ## Tecnologias
 
@@ -60,6 +61,7 @@ As regras são conferidas na ordem R2, R1 e R3. Quando uma delas barra a venda, 
 | Acesso ao banco | GORM |
 | Banco de dados | PostgreSQL 16, em Docker |
 | Migrations | golang-migrate |
+| Autenticação | Token JWT (HS256) e senha com PBKDF2-SHA256, os dois só com a biblioteca padrão do Go |
 | Documentação da API | swaggo (Swagger UI) |
 | Execução | Docker Compose: o banco e a API, compilada pelo `Dockerfile` |
 
@@ -207,6 +209,75 @@ Estão no contrato, mas ainda não respondem.
 | `GET /vendas` e `GET /vendas/{id}` | Listar e buscar as vendas de todos os canais |
 
 O contrato completo, com todas as rotas e os DTOs, está em [docs/contrato-da-api.md](docs/contrato-da-api.md).
+
+## Autenticação (carta C4)
+
+A carta-desafio do grupo é a **C4, Guardião**: só quem entrou no sistema usa as rotas de escrita. O usuário faz o login, recebe um token JWT e o envia, nas rotas protegidas, no cabeçalho `Authorization`.
+
+| Resposta | Quando |
+|---|---|
+| `401` | E-mail ou senha errados no login, ou rota protegida sem token, com token inválido ou expirado |
+| `403` | Token válido, mas o papel do usuário não pode usar a rota |
+
+Existem dois papéis. O **lojista** cadastra produtos e registra vendas, e o **vendedor** só registra vendas. As rotas de leitura (`GET`) continuam abertas.
+
+### Usuários de teste
+
+A migration 6 cadastra um usuário de cada papel, para o login funcionar logo depois do `docker compose up`. São senhas só de desenvolvimento.
+
+| Papel | E-mail | Senha |
+|---|---|---|
+| `LOJISTA` | `lojista@syncvault.local` | `lojista123` |
+| `VENDEDOR` | `vendedor@syncvault.local` | `vendedor123` |
+
+A senha nunca é guardada: o banco só tem o hash dela (PBKDF2-SHA256, com um salt aleatório para cada usuário).
+
+### Como usar
+
+1. Faça o login e copie o `token` da resposta:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "lojista@syncvault.local", "senha": "lojista123"}'
+```
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tipo": "Bearer",
+  "expiraEm": "2026-10-20T20:30:00-03:00",
+  "usuario": { "id": 1, "nome": "Lojista", "email": "lojista@syncvault.local", "papel": "LOJISTA" }
+}
+```
+
+2. Envie o token, com a palavra `Bearer` na frente, nas rotas protegidas:
+
+```bash
+curl -X POST http://localhost:8080/vendas \
+  -H "Authorization: Bearer <cole o token aqui>" \
+  -H "Content-Type: application/json" \
+  -d '{"produtoId": 1, "canalId": 2, "quantidade": 1, "precoUnitarioCentavos": 10990}'
+```
+
+No Swagger UI, clique em **Authorize**, cole `Bearer <token>` e as rotas passam a enviar o cabeçalho sozinhas.
+
+### Erro de login
+
+E-mail que não existe e senha errada dão a mesma resposta, para quem tenta entrar não descobrir quais e-mails têm conta. É um `401`, com o cabeçalho `WWW-Authenticate: Bearer`:
+
+```json
+{
+  "status": 401,
+  "erro": "Unauthorized",
+  "mensagem": "E-mail ou senha inválidos",
+  "caminho": "/auth/login",
+  "timestamp": "2026-10-20T19:30:00-03:00",
+  "campos": []
+}
+```
+
+O `403` sai no mesmo formato `ErroDTO`, com `"status": 403` e `"erro": "Forbidden"`.
 
 ## Como executar
 

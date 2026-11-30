@@ -1,5 +1,5 @@
 // CAMADA: Controller
-// RESPONSABILIDADE: transformar cada erro das rotas em 400, 404 ou 500 no formato ErroDTO.
+// RESPONSABILIDADE: transformar cada erro das rotas em 400, 401, 403, 404 ou 500 no formato ErroDTO.
 // SITUAÇÃO: implementada.
 
 package controller
@@ -40,6 +40,8 @@ func TratarErros() gin.HandlerFunc {
 
 		var naoEncontrado *service.RecursoNaoEncontradoError
 		var regra *service.RegraDeNegocioError
+		var naoAutenticado *service.NaoAutenticadoError
+		var semPermissao *service.SemPermissaoError
 		var parametro *ParametroInvalidoError
 		var validacao validator.ValidationErrors
 		var sintaxe *json.SyntaxError
@@ -51,6 +53,13 @@ func TratarErros() gin.HandlerFunc {
 			status, mensagem = http.StatusNotFound, err.Error()
 		case errors.As(err, &regra), errors.As(err, &parametro):
 			status, mensagem = http.StatusBadRequest, err.Error()
+		case errors.As(err, &naoAutenticado):
+			// Quem não provou quem é: o 401 diz, no cabeçalho, como se prova (Bearer).
+			status, mensagem = http.StatusUnauthorized, err.Error()
+			ctx.Header("WWW-Authenticate", "Bearer")
+		case errors.As(err, &semPermissao):
+			// Quem é conhecido, mas o papel dele não pode esta rota.
+			status, mensagem = http.StatusForbidden, err.Error()
 		case errors.As(err, &validacao):
 			status, mensagem = http.StatusBadRequest, "Dados inválidos"
 		case errors.As(err, &sintaxe), errors.As(err, &tipo), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):

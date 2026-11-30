@@ -6,6 +6,7 @@ import (
 	"syncvault/internal/config"
 	"syncvault/internal/controller"
 	"syncvault/internal/mapper"
+	"syncvault/internal/middleware"
 	"syncvault/internal/model"
 	"syncvault/internal/repository"
 	"syncvault/internal/service"
@@ -24,7 +25,7 @@ func main() {
 		log.Fatal("não rodou as migrations: ", err)
 	}
 
-	err = config.ValidarEntidades(db, &model.Produto{}, &model.Canal{}, &model.Venda{})
+	err = config.ValidarEntidades(db, &model.Produto{}, &model.Canal{}, &model.Venda{}, &model.Usuario{})
 	if err != nil {
 		log.Fatal("entidade não bate com o banco: ", err)
 	}
@@ -42,6 +43,7 @@ func main() {
 	produtoService := service.NovoProdutoService(produtoRepository, produtoMapper)
 	canalService := service.NovoCanalService(canalRepository, canalMapper)
 	vendaService := service.NovoVendaService(vendaRepository, produtoRepository, canalRepository, vendaMapper)
+	tokenService := service.NovoTokenService(config.SegredoDoToken(), config.ValidadeDoToken)
 
 	produtoController := controller.NovoProdutoController(produtoService)
 	canalController := controller.NovoCanalController(canalService)
@@ -51,7 +53,8 @@ func main() {
 	r.Use(controller.TratarErros())
 	config.RegistrarSwagger(r)
 
-	produtoController.RegistrarRotas(r)
+	autenticar := middleware.Autenticar(tokenService)
+	produtoController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista))
 	canalController.RegistrarRotas(r)
 	vendaController.RegistrarRotas(r)
 

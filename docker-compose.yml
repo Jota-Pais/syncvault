@@ -49,6 +49,7 @@ services:
     # Lá dentro, o banco se chama postgres (o nome do serviço) e usa a porta 5432.
     environment:
       DATABASE_URL: postgres://projeto:projeto@postgres:5432/projeto?sslmode=disable
+      JWT_SECRET: syncvault_segredo_do_docker_so_para_desenvolvimento
     # Publica a API na porta 8080 do computador host.
     ports:
       - "8080:8080"

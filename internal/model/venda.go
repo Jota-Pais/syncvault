@@ -16,6 +16,7 @@ type Venda struct {
 	Quantidade            int       `gorm:"column:quantidade"`
 	PrecoUnitarioCentavos int64     `gorm:"column:preco_unitario_centavos"`
 	VendidaEm             time.Time `gorm:"column:vendida_em"`
+	VendedorID            *int64    `gorm:"column:vendedor_id"`
 }
 
 // TableName diz ao GORM o nome da tabela, como o @Table do Java.

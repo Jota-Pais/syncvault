@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"syncvault/internal/dto"
+	"syncvault/internal/middleware"
 	"syncvault/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -24,8 +25,8 @@ func NovoVendaController(service *service.VendaService) *VendaController {
 }
 
 // RegistrarRotas liga cada verbo e caminho de /vendas a um método deste controller.
-func (c *VendaController) RegistrarRotas(r *gin.Engine) {
-	r.POST("/vendas", c.Registrar)
+func (c *VendaController) RegistrarRotas(r *gin.Engine, protecao ...gin.HandlerFunc) {
+	r.POST("/vendas", append(protecao, c.Registrar)...)
 }
 
 // Registrar atende POST /vendas.
@@ -35,9 +36,12 @@ func (c *VendaController) RegistrarRotas(r *gin.Engine) {
 // @Tags        vendas
 // @Accept      json
 // @Produce     json
+// @Security    BearerAuth
 // @Param       venda body     dto.VendaRequestDTO true "Venda a registrar"
 // @Success     201   {object} dto.VendaResponseDTO
 // @Failure     400   {object} dto.ErroDTO
+// @Failure     401   {object} dto.ErroDTO
+// @Failure     403   {object} dto.ErroDTO
 // @Failure     404   {object} dto.ErroDTO
 // @Router      /vendas [post]
 func (c *VendaController) Registrar(ctx *gin.Context) {
@@ -48,7 +52,7 @@ func (c *VendaController) Registrar(ctx *gin.Context) {
 		return
 	}
 
-	resposta, err := c.service.Registrar(requisicao)
+	resposta, err := c.service.Registrar(requisicao, ctx.GetInt64(middleware.ChaveUsuarioID))
 	if err != nil {
 		ctx.Error(err)
 		return

@@ -21,7 +21,7 @@ Coluna **Funciona**: `sim` para as rotas que já respondem nesta etapa: as três
 
 | Verbo | Caminho | O que faz | Entrada | Saída | Sucesso | Erros | Funciona |
 |---|---|---|---|---|---|---|---|
-| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | `ProdutoRequestDTO` | `ProdutoResponseDTO` | `201` | `400` | sim |
+| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | `ProdutoRequestDTO` | `ProdutoResponseDTO` | `201` | `400`, `401`, `403` | sim |
 | `GET` | `/produtos` | Lista os produtos, com o estoque atual | Nenhuma | lista de `ProdutoResponseDTO` | `200` | Nenhum | sim |
 | `GET` | `/produtos/{id}` | Busca um produto | Nenhuma | `ProdutoResponseDTO` | `200` | `400`, `404` | sim |
 
@@ -40,7 +40,7 @@ Os canais já nascem cadastrados pela migration 4 (Balcão, Mercado Livre e Shop
 
 | Verbo | Caminho | O que faz | Regra | Entrada | Saída | Sucesso | Erros | Funciona |
 |---|---|---|---|---|---|---|---|---|
-| `POST` | `/vendas` | Registra uma venda e desconta a quantidade do estoque único | R1, R2 e R3 | `VendaRequestDTO` | `VendaResponseDTO` | `201` | `400`, `404` | sim |
+| `POST` | `/vendas` | Registra uma venda e desconta a quantidade do estoque único | R1, R2 e R3 | `VendaRequestDTO` | `VendaResponseDTO` | `201` | `400`, `401`, `403`, `404` | sim |
 | `GET` | `/vendas` | Lista as vendas, de todos os canais | Nenhuma | Nenhuma | lista de `VendaResponseDTO` | `200` | Nenhum | não |
 | `GET` | `/vendas/{id}` | Busca uma venda | Nenhuma | Nenhuma | `VendaResponseDTO` | `200` | `400`, `404` | não |
 
@@ -69,7 +69,7 @@ O que entra não é igual ao que sai: o cliente não envia `id` nem os campos qu
 | `CanalRequestDTO` | entrada | `nome`, `taxaPercentual`, `estoqueSeguranca` | os três obrigatórios; `nome` com até 100 caracteres; `taxaPercentual` de 0 a 100; `estoqueSeguranca` zero ou mais. Nenhuma rota usa nesta etapa: existe para quando houver cadastro de canal |
 | `CanalResponseDTO` | saída | `id`, `nome`, `taxaPercentual`, `estoqueSeguranca` | Nenhuma |
 | `VendaRequestDTO` | entrada | `produtoId`, `canalId`, `quantidade`, `precoUnitarioCentavos` | os quatro obrigatórios; `quantidade` e `precoUnitarioCentavos` maiores que zero |
-| `VendaResponseDTO` | saída | `id`, `produto`, `canal`, `quantidade`, `precoUnitarioCentavos`, `recebidoCentavos`, `vendidaEm` | Nenhuma. `produto` e `canal` voltam completos, e o `produto` já com o estoque depois da venda. `recebidoCentavos` é calculado pela API: o total da venda menos a taxa do canal, arredondado para baixo. `vendidaEm` é o momento em que a API registrou a venda |
+| `VendaResponseDTO` | saída | `id`, `produto`, `canal`, `quantidade`, `precoUnitarioCentavos`, `recebidoCentavos`, `vendidaEm`, `vendedorId` | Nenhuma. `produto` e `canal` voltam completos, e o `produto` já com o estoque depois da venda. `recebidoCentavos` é calculado pela API: o total da venda menos a taxa do canal, arredondado para baixo. `vendidaEm` é o momento em que a API registrou a venda. `vendedorId` vem do token de quem registrou a venda, nunca do corpo |
 | `LoginRequestDTO` | entrada | `email`, `senha` | os dois obrigatórios; `email` no formato de um e-mail |
 | `UsuarioResponseDTO` | saída | `id`, `nome`, `email`, `papel` | Nenhuma. Nunca leva a senha nem o hash. `papel` é `LOJISTA` ou `VENDEDOR` |
 | `TokenResponseDTO` | saída | `token`, `tipo`, `expiraEm`, `usuario` | Nenhuma. `tipo` é sempre `Bearer`, e `usuario` é um `UsuarioResponseDTO` |
@@ -138,7 +138,8 @@ Resposta, `201 Created`:
   "quantidade": 1,
   "precoUnitarioCentavos": 10990,
   "recebidoCentavos": 9231,
-  "vendidaEm": "2026-10-20T19:30:00-03:00"
+  "vendidaEm": "2026-10-20T19:30:00-03:00",
+  "vendedorId": 2
 }
 ```
 

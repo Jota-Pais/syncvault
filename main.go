@@ -6,6 +6,7 @@ import (
 	"syncvault/internal/config"
 	"syncvault/internal/controller"
 	"syncvault/internal/mapper"
+	"syncvault/internal/middleware"
 	"syncvault/internal/model"
 	"syncvault/internal/repository"
 	"syncvault/internal/service"
@@ -24,7 +25,7 @@ func main() {
 		log.Fatal("não rodou as migrations: ", err)
 	}
 
-	err = config.ValidarEntidades(db, &model.Produto{}, &model.Canal{}, &model.Venda{})
+	err = config.ValidarEntidades(db, &model.Produto{}, &model.Canal{}, &model.Venda{}, &model.Usuario{})
 	if err != nil {
 		log.Fatal("entidade não bate com o banco: ", err)
 	}
@@ -34,6 +35,7 @@ func main() {
 	produtoRepository := repository.NovoProdutoRepository(db)
 	canalRepository := repository.NovoCanalRepository(db)
 	vendaRepository := repository.NovoVendaRepository(db)
+	usuarioRepository := repository.NovoUsuarioRepository(db)
 
 	produtoMapper := mapper.NovoProdutoMapper()
 	canalMapper := mapper.NovoCanalMapper()
@@ -42,18 +44,24 @@ func main() {
 	produtoService := service.NovoProdutoService(produtoRepository, produtoMapper)
 	canalService := service.NovoCanalService(canalRepository, canalMapper)
 	vendaService := service.NovoVendaService(vendaRepository, produtoRepository, canalRepository, vendaMapper)
+	tokenService := service.NovoTokenService(config.SegredoDoToken(), config.ValidadeDoToken)
+	authService := service.NovoAuthService(usuarioRepository, tokenService)
 
 	produtoController := controller.NovoProdutoController(produtoService)
 	canalController := controller.NovoCanalController(canalService)
 	vendaController := controller.NovoVendaController(vendaService)
+	authController := controller.NovoAuthController(authService)
 
 	r := gin.Default()
 	r.Use(controller.TratarErros())
 	config.RegistrarSwagger(r)
 
-	produtoController.RegistrarRotas(r)
+	authController.RegistrarRotas(r)
+
+	autenticar := middleware.Autenticar(tokenService)
+	produtoController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista))
 	canalController.RegistrarRotas(r)
-	vendaController.RegistrarRotas(r)
+	vendaController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista, model.PapelVendedor))
 
 	log.Println("SyncVault no ar: http://localhost:8080/swagger/index.html")
 	err = r.Run(":8080")

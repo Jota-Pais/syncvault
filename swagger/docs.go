@@ -15,6 +15,52 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/auth/login": {
+            "post": {
+                "description": "Confere o e-mail e a senha e devolve um token. Nas rotas protegidas, envie o token no cabeçalho Authorization, no formato \"Bearer \u003ctoken\u003e\". E-mail que não existe e senha errada dão a mesma resposta: 401.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Entra no sistema",
+                "parameters": [
+                    {
+                        "description": "E-mail e senha",
+                        "name": "login",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginRequestDTO"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dto.TokenResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    }
+                }
+            }
+        },
         "/canais": {
             "get": {
                 "description": "Lista os canais de venda, com a taxa e o estoque de segurança de cada um. É daqui que sai o canalId de uma venda.",
@@ -61,6 +107,11 @@ const docTemplate = `{
                 }
             },
             "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Cadastra um produto com o estoque inicial. O estoque é um só para todos os canais.",
                 "consumes": [
                     "application/json"
@@ -92,6 +143,18 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErroDTO"
                         }
@@ -141,6 +204,11 @@ const docTemplate = `{
         },
         "/vendas": {
             "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Registra uma venda de qualquer canal e desconta do estoque único. As regras são conferidas nesta ordem: R2 (o preço, descontada a taxa do canal, não fica abaixo do custo), R1 (a quantidade não passa do estoque) e R3 (a venda não deixa o estoque abaixo do estoque de segurança do canal). Regra violada devolve 400, com a regra na mensagem.",
                 "consumes": [
                     "application/json"
@@ -172,6 +240,18 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErroDTO"
                         }
@@ -254,6 +334,23 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.LoginRequestDTO": {
+            "type": "object",
+            "required": [
+                "email",
+                "senha"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "vendedor@syncvault.local"
+                },
+                "senha": {
+                    "type": "string",
+                    "example": "vendedor123"
+                }
+            }
+        },
         "dto.ProdutoRequestDTO": {
             "type": "object",
             "required": [
@@ -299,6 +396,45 @@ const docTemplate = `{
                 "nome": {
                     "type": "string",
                     "example": "Casaco corta-vento"
+                }
+            }
+        },
+        "dto.TokenResponseDTO": {
+            "type": "object",
+            "properties": {
+                "expiraEm": {
+                    "type": "string"
+                },
+                "tipo": {
+                    "type": "string",
+                    "example": "Bearer"
+                },
+                "token": {
+                    "type": "string"
+                },
+                "usuario": {
+                    "$ref": "#/definitions/dto.UsuarioResponseDTO"
+                }
+            }
+        },
+        "dto.UsuarioResponseDTO": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "vendedor@syncvault.local"
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "nome": {
+                    "type": "string",
+                    "example": "Vendedor"
+                },
+                "papel": {
+                    "type": "string",
+                    "example": "VENDEDOR"
                 }
             }
         },
@@ -356,11 +492,23 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 9231
                 },
+                "vendedorId": {
+                    "type": "integer",
+                    "example": 2
+                },
                 "vendidaEm": {
                     "type": "string",
                     "example": "2026-10-20T19:30:00-03:00"
                 }
             }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "Cole o token do POST /auth/login com a palavra Bearer na frente. Exemplo: Bearer eyJhbGciOi...",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }`

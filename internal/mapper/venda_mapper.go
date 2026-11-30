@@ -45,5 +45,6 @@ func (m *VendaMapper) ParaResposta(venda model.Venda, produto model.Produto, can
 		PrecoUnitarioCentavos: venda.PrecoUnitarioCentavos,
 		RecebidoCentavos:      recebidoCentavos,
 		VendidaEm:             venda.VendidaEm,
+		VendedorID:            venda.VendedorID,
 	}
 }

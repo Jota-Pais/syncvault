@@ -148,11 +148,12 @@ Atributos, tipos e o diagrama das tabelas estão em [docs/modelo-de-dominio.md](
 
 | Verbo | Caminho | O que faz | Regra | Sucesso | Erros |
 |---|---|---|---|---|---|
-| `POST` | `/produtos` | Cadastra um produto com o estoque inicial | Nenhuma | `201` | `400` |
+| `POST` | `/auth/login` | Confere o email e a senha e devolve o token | Nenhuma | `200` | `400`, `401` |
+| `POST` | `/produtos` | Cadastra um produto com o estoque inicial. Precisa do token do lojista | Nenhuma | `201` | `400`, `401`, `403` |
 | `GET` | `/produtos` | Lista os produtos, com o estoque atual | Nenhuma | `200` | Nenhum |
 | `GET` | `/produtos/{id}` | Busca um produto pelo id | Nenhuma | `200` | `400`, `404` |
 | `GET` | `/canais` | Lista os canais, com a taxa e o estoque de segurança | Nenhuma | `200` | Nenhum |
-| `POST` | `/vendas` | Registra uma venda e desconta do estoque único | R1, R2 e R3 | `201` | `400`, `404` |
+| `POST` | `/vendas` | Registra uma venda e desconta do estoque único. Precisa do token do lojista ou do vendedor | R1, R2 e R3 | `201` | `400`, `401`, `403`, `404` |
 
 Exemplo de requisição:
 
@@ -373,6 +374,7 @@ swag init -g internal/config/swagger.go -o swagger --parseInternal --outputTypes
 | Estrutura | As 3 entidades têm migration, entidade, Repository, DTOs, Mapper, Service e Controller |
 | API e regras | Produtos com as 3 rotas da API simples; listagem de canais; venda com R1, R2 e R3 implementadas e testadas, inclusive com vendas simultâneas |
 | Erros | Todo `400` e `404` sai no formato `ErroDTO`, montado em um lugar só pelo `TratarErros` |
+| Autenticacao | Login com token JWT, rotas de escrita protegidas por token e senha guardada so como hash |
 
 **Ainda não funciona:** as rotas planejadas `GET /canais/{id}`, `GET /vendas` e `GET /vendas/{id}`, que nenhuma regra usa nesta etapa.
 

@@ -24,9 +24,9 @@ func NovoProdutoController(service *service.ProdutoService) *ProdutoController {
 
 // RegistrarRotas liga cada verbo e caminho de /produtos a um método deste
 // controller, como o @RequestMapping e o @GetMapping do Java.
-func (c *ProdutoController) RegistrarRotas(r *gin.Engine) {
+func (c *ProdutoController) RegistrarRotas(r *gin.Engine, protecao ...gin.HandlerFunc) {
 	produtos := r.Group("/produtos")
-	produtos.POST("", c.Criar)
+	produtos.POST("", append(protecao, c.Criar)...)
 	produtos.GET("", c.Listar)
 	produtos.GET("/:id", c.BuscarPorID)
 }
@@ -39,9 +39,12 @@ func (c *ProdutoController) RegistrarRotas(r *gin.Engine) {
 // @Tags        produtos
 // @Accept      json
 // @Produce     json
+// @Security    BearerAuth
 // @Param       produto body     dto.ProdutoRequestDTO true "Produto a cadastrar"
 // @Success     201     {object} dto.ProdutoResponseDTO
 // @Failure     400     {object} dto.ErroDTO
+// @Failure     401     {object} dto.ErroDTO
+// @Failure     403     {object} dto.ErroDTO
 // @Router      /produtos [post]
 func (c *ProdutoController) Criar(ctx *gin.Context) {
 	var requisicao dto.ProdutoRequestDTO

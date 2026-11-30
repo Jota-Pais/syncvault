@@ -43,7 +43,7 @@ func NovoVendaService(repository *repository.VendaRepository, produtoRepository 
 
 // Registrar confere as regras, grava a venda e desconta o estoque único.
 // Produto ou canal que não existe vira 404; regra violada vira 400.
-func (s *VendaService) Registrar(requisicao dto.VendaRequestDTO) (dto.VendaResponseDTO, error) {
+func (s *VendaService) Registrar(requisicao dto.VendaRequestDTO, vendedorID int64) (dto.VendaResponseDTO, error) {
 	produto, err := s.produtoRepository.BuscarPorID(requisicao.ProdutoID)
 	if err != nil {
 		return dto.VendaResponseDTO{}, err
@@ -71,6 +71,7 @@ func (s *VendaService) Registrar(requisicao dto.VendaRequestDTO) (dto.VendaRespo
 
 	venda := s.mapper.ParaEntidade(requisicao)
 	venda.VendidaEm = time.Now().Truncate(time.Second)
+	venda.VendedorID = &vendedorID
 
 	// R1 e R3 de novo, agora dentro do banco: o desconto só acontece se sobrar
 	// pelo menos o estoque de segurança do canal.

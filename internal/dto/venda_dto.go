@@ -27,4 +27,5 @@ type VendaResponseDTO struct {
 	// Quanto a loja recebe depois da comissão do canal. Quem calcula é o Service.
 	RecebidoCentavos int64     `json:"recebidoCentavos" example:"9231"`
 	VendidaEm        time.Time `json:"vendidaEm" example:"2026-10-20T19:30:00-03:00"`
+	VendedorID       *int64    `json:"vendedorId" example:"2"`
 }

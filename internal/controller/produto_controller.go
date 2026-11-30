@@ -64,16 +64,29 @@ func (c *ProdutoController) Criar(ctx *gin.Context) {
 	ctx.JSON(http.StatusCreated, resposta)
 }
 
-// Listar atende GET /produtos. Sem produto, devolve 200 com lista vazia.
+// Listar atende GET /produtos, com paginacao, ordenacao e filtros opcionais.
 //
 // @Summary     Lista os produtos
-// @Description Lista todos os produtos, com o estoque atual. Sem produto, devolve lista vazia.
+// @Description Lista os produtos em paginas, com o estoque atual. Os filtros sao opcionais. O sort aceita id, nome, custoCentavos e estoque.
 // @Tags        produtos
 // @Produce     json
-// @Success     200 {array} dto.ProdutoResponseDTO
+// @Param       page    query    int    false "Numero da pagina, comeca em 0" default(0)
+// @Param       size    query    int    false "Itens por pagina, de 1 a 100" default(20)
+// @Param       sort    query    string false "Campo e direcao, como nome,asc ou estoque,desc"
+// @Param       nome       query string false "Parte do nome, sem diferenciar maiusculas"
+// @Param       estoqueMax query int    false "So produtos com estoque ate este valor"
+// @Success     200 {object} dto.PaginaDTO[dto.ProdutoResponseDTO]
+// @Failure     400 {object} dto.ErroDTO
 // @Router      /produtos [get]
 func (c *ProdutoController) Listar(ctx *gin.Context) {
-	resposta, err := c.service.Listar()
+	var filtro dto.ProdutoFiltroDTO
+	err := ctx.ShouldBindQuery(&filtro)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.Listar(filtro)
 	if err != nil {
 		ctx.Error(err)
 		return

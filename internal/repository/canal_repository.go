@@ -57,3 +57,12 @@ func (r *CanalRepository) TemVendas(id int64) (bool, error) {
 	err := r.db.Model(&model.Venda{}).Where("canal_id = ?", id).Count(&total).Error
 	return total > 0, err
 }
+
+// Listar devolve uma pagina dos canais com o nome pedido, e o total deles.
+func (r *CanalRepository) Listar(nome string, pagina Pagina) ([]model.Canal, int64, error) {
+	consulta := r.db.Model(&model.Canal{})
+	if nome != "" {
+		consulta = consulta.Where("nome ILIKE ?", "%"+nome+"%")
+	}
+	return paginar[model.Canal](consulta, pagina)
+}

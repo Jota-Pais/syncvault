@@ -21,3 +21,9 @@ type CanalResponseDTO struct {
 	// Quantas unidades este canal não pode vender (R3).
 	EstoqueSeguranca int `json:"estoqueSeguranca" example:"2"`
 }
+
+// CanalFiltroDTO sao os filtros opcionais de GET /canais, junto com a paginacao.
+type CanalFiltroDTO struct {
+	PaginacaoDTO
+	Nome string `form:"nome" json:"nome"`
+}

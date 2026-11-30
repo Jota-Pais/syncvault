@@ -35,13 +35,24 @@ func (s *ProdutoService) Criar(requisicao dto.ProdutoRequestDTO) (dto.ProdutoRes
 	return s.mapper.ParaResposta(produto), nil
 }
 
-// Listar devolve todos os produtos, com o estoque atual.
-func (s *ProdutoService) Listar() ([]dto.ProdutoResponseDTO, error) {
-	produtos, err := s.repository.ListarTodos()
+var colunasDeProduto = map[string]string{
+	"id":            "id",
+	"nome":          "nome",
+	"custoCentavos": "custo_centavos",
+	"estoque":       "estoque",
+}
+
+// Listar devolve uma pagina dos produtos, com o estoque atual.
+func (s *ProdutoService) Listar(filtro dto.ProdutoFiltroDTO) (dto.PaginaDTO[dto.ProdutoResponseDTO], error) {
+	pagina, err := montarPagina(filtro.PaginacaoDTO, colunasDeProduto)
 	if err != nil {
-		return nil, err
+		return dto.PaginaDTO[dto.ProdutoResponseDTO]{}, err
 	}
-	return s.mapper.ParaRespostaLista(produtos), nil
+	produtos, total, err := s.repository.Listar(repository.FiltroProduto{Nome: filtro.Nome, EstoqueMax: filtro.EstoqueMax}, pagina)
+	if err != nil {
+		return dto.PaginaDTO[dto.ProdutoResponseDTO]{}, err
+	}
+	return paginaDeResposta(s.mapper.ParaRespostaLista(produtos), total, pagina), nil
 }
 
 // BuscarPorID devolve um produto, ou o erro ProdutoNaoEncontrado (404) se o id não existe.

@@ -58,3 +58,20 @@ func (r *ProdutoRepository) TemVendas(id int64) (bool, error) {
 	err := r.db.Model(&model.Venda{}).Where("produto_id = ?", id).Count(&total).Error
 	return total > 0, err
 }
+
+type FiltroProduto struct {
+	Nome       string
+	EstoqueMax *int
+}
+
+// Listar devolve uma pagina dos produtos que passam no filtro, e o total deles.
+func (r *ProdutoRepository) Listar(filtro FiltroProduto, pagina Pagina) ([]model.Produto, int64, error) {
+	consulta := r.db.Model(&model.Produto{})
+	if filtro.Nome != "" {
+		consulta = consulta.Where("nome ILIKE ?", "%"+filtro.Nome+"%")
+	}
+	if filtro.EstoqueMax != nil {
+		consulta = consulta.Where("estoque <= ?", *filtro.EstoqueMax)
+	}
+	return paginar[model.Produto](consulta, pagina)
+}

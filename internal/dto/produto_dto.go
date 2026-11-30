@@ -23,3 +23,10 @@ type ProdutoResponseDTO struct {
 	// O estoque único: o mesmo para todos os canais.
 	Estoque int `json:"estoque" example:"5"`
 }
+
+// ProdutoFiltroDTO sao os filtros opcionais de GET /produtos, junto com a paginacao.
+type ProdutoFiltroDTO struct {
+	PaginacaoDTO
+	Nome       string `form:"nome" json:"nome"`
+	EstoqueMax *int   `form:"estoqueMax" json:"estoqueMax" binding:"omitempty,gte=0"`
+}

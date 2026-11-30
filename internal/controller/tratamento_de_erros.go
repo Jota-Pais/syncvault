@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"syncvault/internal/dto"
@@ -42,7 +43,8 @@ func TratarErros() gin.HandlerFunc {
 		var regra *service.RegraDeNegocioError
 		var naoAutenticado *service.NaoAutenticadoError
 		var semPermissao *service.SemPermissaoError
-		var parametro *ParametroInvalidoError
+		var parametro *service.ParametroInvalidoError
+		var numero *strconv.NumError
 		var validacao validator.ValidationErrors
 		var sintaxe *json.SyntaxError
 		var tipo *json.UnmarshalTypeError
@@ -64,6 +66,8 @@ func TratarErros() gin.HandlerFunc {
 			status, mensagem = http.StatusBadRequest, "Dados inválidos"
 		case errors.As(err, &sintaxe), errors.As(err, &tipo), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 			status, mensagem = http.StatusBadRequest, "JSON inválido"
+		case errors.As(err, &numero):
+			status, mensagem = http.StatusBadRequest, "Parametro da URL invalido: "+numero.Num
 		}
 
 		resposta := dto.NovoErro(status, mensagem, ctx.Request.URL.Path)
@@ -91,6 +95,8 @@ func mensagemDoCampo(nome string, campo validator.FieldError) string {
 		return nome + " deve ser maior ou igual a " + campo.Param()
 	case "lte":
 		return nome + " deve ser menor ou igual a " + campo.Param()
+	case "datetime":
+		return nome + " deve ser uma data no formato AAAA-MM-DD"
 	case "max":
 		return nome + " deve ter no máximo " + campo.Param() + " caracteres"
 	}

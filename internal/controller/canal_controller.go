@@ -32,16 +32,28 @@ func (c *CanalController) RegistrarRotas(r *gin.Engine, protecao ...gin.HandlerF
 	canais.DELETE("/:id", protegida(protecao, c.Remover)...)
 }
 
-// Listar atende GET /canais.
+// Listar atende GET /canais, com paginacao, ordenacao e filtro opcional.
 //
 // @Summary     Lista os canais
-// @Description Lista os canais de venda, com a taxa e o estoque de segurança de cada um. É daqui que sai o canalId de uma venda.
+// @Description Lista os canais de venda em paginas, com a taxa e o estoque de segurança de cada um. É daqui que sai o canalId de uma venda. O sort aceita id, nome, taxaPercentual e estoqueSeguranca.
 // @Tags        canais
 // @Produce     json
-// @Success     200 {array} dto.CanalResponseDTO
+// @Param       page    query    int    false "Numero da pagina, comeca em 0" default(0)
+// @Param       size    query    int    false "Itens por pagina, de 1 a 100" default(20)
+// @Param       sort    query    string false "Campo e direcao, como taxaPercentual,desc"
+// @Param       nome    query    string false "Parte do nome, sem diferenciar maiusculas"
+// @Success     200 {object} dto.PaginaDTO[dto.CanalResponseDTO]
+// @Failure     400 {object} dto.ErroDTO
 // @Router      /canais [get]
 func (c *CanalController) Listar(ctx *gin.Context) {
-	resposta, err := c.service.Listar()
+	var filtro dto.CanalFiltroDTO
+	err := ctx.ShouldBindQuery(&filtro)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.Listar(filtro)
 	if err != nil {
 		ctx.Error(err)
 		return

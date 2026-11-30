@@ -25,13 +25,24 @@ func NovoCanalService(repository *repository.CanalRepository, mapper *mapper.Can
 	return &CanalService{repository: repository, mapper: mapper}
 }
 
-// Listar devolve todos os canais, com a taxa e o estoque de segurança de cada um.
-func (s *CanalService) Listar() ([]dto.CanalResponseDTO, error) {
-	canais, err := s.repository.ListarTodos()
+var colunasDeCanal = map[string]string{
+	"id":               "id",
+	"nome":             "nome",
+	"taxaPercentual":   "taxa_percentual",
+	"estoqueSeguranca": "estoque_seguranca",
+}
+
+// Listar devolve uma pagina dos canais, com a taxa e o estoque de segurança de cada um.
+func (s *CanalService) Listar(filtro dto.CanalFiltroDTO) (dto.PaginaDTO[dto.CanalResponseDTO], error) {
+	pagina, err := montarPagina(filtro.PaginacaoDTO, colunasDeCanal)
 	if err != nil {
-		return nil, err
+		return dto.PaginaDTO[dto.CanalResponseDTO]{}, err
 	}
-	return s.mapper.ParaRespostaLista(canais), nil
+	canais, total, err := s.repository.Listar(filtro.Nome, pagina)
+	if err != nil {
+		return dto.PaginaDTO[dto.CanalResponseDTO]{}, err
+	}
+	return paginaDeResposta(s.mapper.ParaRespostaLista(canais), total, pagina), nil
 }
 
 func (s *CanalService) Criar(requisicao dto.CanalRequestDTO) (dto.CanalResponseDTO, error) {

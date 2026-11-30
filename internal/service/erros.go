@@ -28,6 +28,16 @@ func (e *RegraDeNegocioError) Error() string {
 	return e.Mensagem
 }
 
+// ParametroInvalidoError e um valor da URL que nao serve, como /produtos/abc ou
+// um sort por campo que nao existe: vira 400.
+type ParametroInvalidoError struct {
+	Mensagem string
+}
+
+func (e *ParametroInvalidoError) Error() string {
+	return e.Mensagem
+}
+
 type NaoAutenticadoError struct {
 	Mensagem string
 }

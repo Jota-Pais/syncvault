@@ -66,13 +66,29 @@ func (c *VendaController) Registrar(ctx *gin.Context) {
 }
 
 // @Summary     Lista as vendas
-// @Description Lista todas as vendas, de todos os canais. Sem venda, devolve lista vazia.
+// @Description Lista as vendas de todos os canais em paginas. Os filtros sao opcionais e se somam. O sort aceita id, quantidade, precoUnitarioCentavos e vendidaEm.
 // @Tags        vendas
 // @Produce     json
-// @Success     200 {array} dto.VendaResponseDTO
+// @Param       page       query int    false "Numero da pagina, comeca em 0" default(0)
+// @Param       size       query int    false "Itens por pagina, de 1 a 100" default(20)
+// @Param       sort       query string false "Campo e direcao, como vendidaEm,desc"
+// @Param       produtoId  query int    false "So vendas deste produto"
+// @Param       canalId    query int    false "So vendas deste canal"
+// @Param       vendedorId query int    false "So vendas registradas por este usuario"
+// @Param       de         query string false "Desde esta data, no formato ano, mes e dia"
+// @Param       ate        query string false "Ate esta data, inclusive, no mesmo formato"
+// @Success     200 {object} dto.PaginaDTO[dto.VendaResponseDTO]
+// @Failure     400 {object} dto.ErroDTO
 // @Router      /vendas [get]
 func (c *VendaController) Listar(ctx *gin.Context) {
-	resposta, err := c.service.Listar()
+	var filtro dto.VendaFiltroDTO
+	err := ctx.ShouldBindQuery(&filtro)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.Listar(filtro)
 	if err != nil {
 		ctx.Error(err)
 		return

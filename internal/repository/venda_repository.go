@@ -8,6 +8,7 @@ package repository
 
 import (
 	"errors"
+	"time"
 
 	"syncvault/internal/model"
 
@@ -113,4 +114,35 @@ func (r *VendaRepository) RemoverDevolvendoEstoque(venda model.Venda) error {
 		return tx.Model(&model.Produto{}).Where("id = ?", venda.ProdutoID).
 			Update("estoque", gorm.Expr("estoque + ?", venda.Quantidade)).Error
 	})
+}
+
+type FiltroVenda struct {
+	ProdutoID  *int64
+	CanalID    *int64
+	VendedorID *int64
+	// Inicio do periodo, incluido.
+	De *time.Time
+	// Fim do periodo, de fora.
+	Ate *time.Time
+}
+
+// Listar devolve uma pagina das vendas que passam no filtro, e o total delas.
+func (r *VendaRepository) Listar(filtro FiltroVenda, pagina Pagina) ([]model.Venda, int64, error) {
+	consulta := r.db.Model(&model.Venda{})
+	if filtro.ProdutoID != nil {
+		consulta = consulta.Where("produto_id = ?", *filtro.ProdutoID)
+	}
+	if filtro.CanalID != nil {
+		consulta = consulta.Where("canal_id = ?", *filtro.CanalID)
+	}
+	if filtro.VendedorID != nil {
+		consulta = consulta.Where("vendedor_id = ?", *filtro.VendedorID)
+	}
+	if filtro.De != nil {
+		consulta = consulta.Where("vendida_em >= ?", *filtro.De)
+	}
+	if filtro.Ate != nil {
+		consulta = consulta.Where("vendida_em < ?", *filtro.Ate)
+	}
+	return paginar[model.Venda](consulta, pagina)
 }

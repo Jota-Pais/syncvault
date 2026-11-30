@@ -104,18 +104,41 @@ func (s *VendaService) Registrar(requisicao dto.VendaRequestDTO, vendedorID int6
 	return s.mapper.ParaResposta(venda, *produto, *canal, recebido), nil
 }
 
-func (s *VendaService) Listar() ([]dto.VendaResponseDTO, error) {
-	vendas, err := s.repository.ListarTodos()
+var colunasDeVenda = map[string]string{
+	"id":                    "id",
+	"quantidade":            "quantidade",
+	"precoUnitarioCentavos": "preco_unitario_centavos",
+	"vendidaEm":             "vendida_em",
+}
+
+// Listar devolve uma pagina das vendas, com produto e canal completos.
+func (s *VendaService) Listar(filtro dto.VendaFiltroDTO) (dto.PaginaDTO[dto.VendaResponseDTO], error) {
+	pagina, err := montarPagina(filtro.PaginacaoDTO, colunasDeVenda)
 	if err != nil {
-		return nil, err
+		return dto.PaginaDTO[dto.VendaResponseDTO]{}, err
+	}
+	filtroVenda := repository.FiltroVenda{ProdutoID: filtro.ProdutoID, CanalID: filtro.CanalID, VendedorID: filtro.VendedorID}
+	if filtro.De != "" {
+		de, _ := time.ParseInLocation(time.DateOnly, filtro.De, time.Local)
+		filtroVenda.De = &de
+	}
+	if filtro.Ate != "" {
+		ate, _ := time.ParseInLocation(time.DateOnly, filtro.Ate, time.Local)
+		ate = ate.AddDate(0, 0, 1)
+		filtroVenda.Ate = &ate
+	}
+
+	vendas, total, err := s.repository.Listar(filtroVenda, pagina)
+	if err != nil {
+		return dto.PaginaDTO[dto.VendaResponseDTO]{}, err
 	}
 	produtos, err := s.produtoRepository.ListarTodos()
 	if err != nil {
-		return nil, err
+		return dto.PaginaDTO[dto.VendaResponseDTO]{}, err
 	}
 	canais, err := s.canalRepository.ListarTodos()
 	if err != nil {
-		return nil, err
+		return dto.PaginaDTO[dto.VendaResponseDTO]{}, err
 	}
 
 	produtoPorID := make(map[int64]model.Produto, len(produtos))
@@ -133,7 +156,7 @@ func (s *VendaService) Listar() ([]dto.VendaResponseDTO, error) {
 		recebido := recebidoCentavos(venda.PrecoUnitarioCentavos, venda.Quantidade, canal.TaxaPercentual)
 		respostas = append(respostas, s.mapper.ParaResposta(venda, produtoPorID[venda.ProdutoID], canal, recebido))
 	}
-	return respostas, nil
+	return paginaDeResposta(respostas, total, pagina), nil
 }
 
 func (s *VendaService) BuscarPorID(id int64) (dto.VendaResponseDTO, error) {

@@ -1,8 +1,7 @@
 // CAMADA: Mapper
-// RESPONSABILIDADE: converter Canal em CanalResponseDTO. Não consulta o banco e
-//                   não tem regra.
-// SITUAÇÃO: implementada na parte que as rotas usam. A conversão de
-//           CanalRequestDTO em Canal entra quando houver rota para cadastrar canal.
+// RESPONSABILIDADE: converter CanalRequestDTO em Canal, e Canal em
+//                   CanalResponseDTO. Nao consulta o banco e nao tem regra.
+// SITUACAO: implementada.
 
 package mapper
 
@@ -16,6 +15,14 @@ type CanalMapper struct{}
 
 func NovoCanalMapper() *CanalMapper {
 	return &CanalMapper{}
+}
+
+func (m *CanalMapper) ParaEntidade(requisicao dto.CanalRequestDTO) model.Canal {
+	return model.Canal{
+		Nome:             requisicao.Nome,
+		TaxaPercentual:   *requisicao.TaxaPercentual,
+		EstoqueSeguranca: *requisicao.EstoqueSeguranca,
+	}
 }
 
 // ParaResposta converte o canal no JSON que a API devolve.

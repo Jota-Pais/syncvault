@@ -19,8 +19,7 @@ func NovoCanalRepository(db *gorm.DB) *CanalRepository {
 	return &CanalRepository{db: db}
 }
 
-// Salvar grava um canal novo e preenche o ID que o banco gerou. Nenhuma rota
-// usa nesta etapa: os canais nascem na migration 4.
+// Salvar grava um canal novo e preenche o ID que o banco gerou.
 func (r *CanalRepository) Salvar(canal *model.Canal) error {
 	return r.db.Create(canal).Error
 }
@@ -43,4 +42,18 @@ func (r *CanalRepository) BuscarPorID(id int64) (*model.Canal, error) {
 		return nil, nil
 	}
 	return &canal, nil
+}
+
+func (r *CanalRepository) Atualizar(canal *model.Canal) error {
+	return r.db.Save(canal).Error
+}
+
+func (r *CanalRepository) Remover(id int64) error {
+	return r.db.Delete(&model.Canal{}, id).Error
+}
+
+func (r *CanalRepository) TemVendas(id int64) (bool, error) {
+	var total int64
+	err := r.db.Model(&model.Venda{}).Where("canal_id = ?", id).Count(&total).Error
+	return total > 0, err
 }

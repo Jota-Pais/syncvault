@@ -44,3 +44,17 @@ func (r *ProdutoRepository) BuscarPorID(id int64) (*model.Produto, error) {
 	}
 	return &produto, nil
 }
+
+func (r *ProdutoRepository) Atualizar(produto *model.Produto) error {
+	return r.db.Save(produto).Error
+}
+
+func (r *ProdutoRepository) Remover(id int64) error {
+	return r.db.Delete(&model.Produto{}, id).Error
+}
+
+func (r *ProdutoRepository) TemVendas(id int64) (bool, error) {
+	var total int64
+	err := r.db.Model(&model.Venda{}).Where("produto_id = ?", id).Count(&total).Error
+	return total > 0, err
+}

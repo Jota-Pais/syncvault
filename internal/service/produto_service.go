@@ -1,12 +1,14 @@
 // CAMADA: Service
-// RESPONSABILIDADE: cadastrar, listar e buscar produtos.
+// RESPONSABILIDADE: cadastrar, listar, buscar, alterar e remover produtos.
 // REGRAS: nenhuma. O estoque só muda pela venda, no VendaService.
-// ROTAS ATENDIDAS: POST /produtos, GET /produtos e GET /produtos/{id}.
+// ROTAS ATENDIDAS: POST, GET, PUT e DELETE de /produtos.
 // SITUAÇÃO: implementada.
 
 package service
 
 import (
+	"fmt"
+
 	"syncvault/internal/dto"
 	"syncvault/internal/mapper"
 	"syncvault/internal/repository"
@@ -52,4 +54,43 @@ func (s *ProdutoService) BuscarPorID(id int64) (dto.ProdutoResponseDTO, error) {
 		return dto.ProdutoResponseDTO{}, ProdutoNaoEncontrado(id)
 	}
 	return s.mapper.ParaResposta(*produto), nil
+}
+
+func (s *ProdutoService) Atualizar(id int64, requisicao dto.ProdutoRequestDTO) (dto.ProdutoResponseDTO, error) {
+	existente, err := s.repository.BuscarPorID(id)
+	if err != nil {
+		return dto.ProdutoResponseDTO{}, err
+	}
+	if existente == nil {
+		return dto.ProdutoResponseDTO{}, ProdutoNaoEncontrado(id)
+	}
+
+	produto := s.mapper.ParaEntidade(requisicao)
+	produto.ID = id
+	err = s.repository.Atualizar(&produto)
+	if err != nil {
+		return dto.ProdutoResponseDTO{}, err
+	}
+	return s.mapper.ParaResposta(produto), nil
+}
+
+// Remover apaga o produto. Produto com venda registrada nao sai, para o
+// historico de vendas continuar inteiro.
+func (s *ProdutoService) Remover(id int64) error {
+	existente, err := s.repository.BuscarPorID(id)
+	if err != nil {
+		return err
+	}
+	if existente == nil {
+		return ProdutoNaoEncontrado(id)
+	}
+
+	temVendas, err := s.repository.TemVendas(id)
+	if err != nil {
+		return err
+	}
+	if temVendas {
+		return &RegraDeNegocioError{Mensagem: fmt.Sprintf("O produto %d tem vendas registradas e nao pode ser removido", id)}
+	}
+	return s.repository.Remover(id)
 }

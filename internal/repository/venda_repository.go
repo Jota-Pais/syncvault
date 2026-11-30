@@ -7,6 +7,8 @@
 package repository
 
 import (
+	"errors"
+
 	"syncvault/internal/model"
 
 	"gorm.io/gorm"
@@ -69,4 +71,46 @@ func (r *VendaRepository) BuscarPorID(id int64) (*model.Venda, error) {
 		return nil, nil
 	}
 	return &venda, nil
+}
+
+var errSemEstoque = errors.New("sem estoque para a venda")
+
+// AtualizarAjustandoEstoque devolve ao estoque a quantidade da venda antiga e
+// desconta a da venda nova, na mesma transacao. Devolve false, sem gravar nada,
+// se nao sobrar o minimo depois do desconto.
+func (r *VendaRepository) AtualizarAjustandoEstoque(antiga model.Venda, nova *model.Venda, minimoQueSobra int) (bool, error) {
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		err := tx.Model(&model.Produto{}).Where("id = ?", antiga.ProdutoID).
+			Update("estoque", gorm.Expr("estoque + ?", antiga.Quantidade)).Error
+		if err != nil {
+			return err
+		}
+		resultado := tx.Model(&model.Produto{}).
+			Where("id = ? AND estoque - ? >= ?", nova.ProdutoID, nova.Quantidade, minimoQueSobra).
+			Update("estoque", gorm.Expr("estoque - ?", nova.Quantidade))
+		if resultado.Error != nil {
+			return resultado.Error
+		}
+		if resultado.RowsAffected == 0 {
+			return errSemEstoque
+		}
+		return tx.Save(nova).Error
+	})
+	if errors.Is(err, errSemEstoque) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// RemoverDevolvendoEstoque apaga a venda e devolve a quantidade ao estoque do
+// produto, na mesma transacao.
+func (r *VendaRepository) RemoverDevolvendoEstoque(venda model.Venda) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		err := tx.Delete(&model.Venda{}, venda.ID).Error
+		if err != nil {
+			return err
+		}
+		return tx.Model(&model.Produto{}).Where("id = ?", venda.ProdutoID).
+			Update("estoque", gorm.Expr("estoque + ?", venda.Quantidade)).Error
+	})
 }

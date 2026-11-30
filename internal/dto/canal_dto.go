@@ -4,8 +4,7 @@
 
 package dto
 
-// CanalRequestDTO é o que o cliente enviaria para cadastrar um canal. Nenhuma
-// rota usa nesta etapa: os canais nascem na migration 4.
+// CanalRequestDTO e o que o cliente envia para cadastrar ou alterar um canal.
 type CanalRequestDTO struct {
 	Nome string `json:"nome" binding:"required,max=100" example:"Mercado Livre"`
 	// Ponteiros para separar "não veio" (nil) de "veio zero": 0 é válido nos dois.

@@ -1,10 +1,11 @@
 // CAMADA: Service
-// RESPONSABILIDADE: registrar vendas de qualquer canal no estoque único.
+// RESPONSABILIDADE: registrar, listar, buscar, alterar e desfazer vendas de
+//                   qualquer canal no estoque unico.
 // REGRAS: R1 (a venda não passa do estoque do produto),
 //         R2 (o preço, descontada a taxa do canal, não fica abaixo do custo) e
 //         R3 (a venda não deixa o estoque abaixo do estoque de segurança do canal).
 //         Conferidas nesta ordem: R2, R1 e R3.
-// ROTAS ATENDIDAS: POST /vendas.
+// ROTAS ATENDIDAS: POST, GET, PUT e DELETE de /vendas.
 // SITUAÇÃO: implementada.
 
 package service
@@ -99,6 +100,135 @@ func (s *VendaService) Registrar(requisicao dto.VendaRequestDTO, vendedorID int6
 		return dto.VendaResponseDTO{}, err
 	}
 
+	recebido := recebidoCentavos(venda.PrecoUnitarioCentavos, venda.Quantidade, canal.TaxaPercentual)
+	return s.mapper.ParaResposta(venda, *produto, *canal, recebido), nil
+}
+
+func (s *VendaService) Listar() ([]dto.VendaResponseDTO, error) {
+	vendas, err := s.repository.ListarTodos()
+	if err != nil {
+		return nil, err
+	}
+	produtos, err := s.produtoRepository.ListarTodos()
+	if err != nil {
+		return nil, err
+	}
+	canais, err := s.canalRepository.ListarTodos()
+	if err != nil {
+		return nil, err
+	}
+
+	produtoPorID := make(map[int64]model.Produto, len(produtos))
+	for _, produto := range produtos {
+		produtoPorID[produto.ID] = produto
+	}
+	canalPorID := make(map[int64]model.Canal, len(canais))
+	for _, canal := range canais {
+		canalPorID[canal.ID] = canal
+	}
+
+	respostas := make([]dto.VendaResponseDTO, 0, len(vendas))
+	for _, venda := range vendas {
+		canal := canalPorID[venda.CanalID]
+		recebido := recebidoCentavos(venda.PrecoUnitarioCentavos, venda.Quantidade, canal.TaxaPercentual)
+		respostas = append(respostas, s.mapper.ParaResposta(venda, produtoPorID[venda.ProdutoID], canal, recebido))
+	}
+	return respostas, nil
+}
+
+func (s *VendaService) BuscarPorID(id int64) (dto.VendaResponseDTO, error) {
+	venda, err := s.repository.BuscarPorID(id)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if venda == nil {
+		return dto.VendaResponseDTO{}, VendaNaoEncontrada(id)
+	}
+	return s.montarResposta(*venda)
+}
+
+// Atualizar troca os dados da venda e acerta o estoque: devolve o que a venda
+// antiga tirou e desconta o que a nova pede. As regras R2, R1 e R3 valem de novo.
+// Quem registrou e quando continuam os da venda original.
+func (s *VendaService) Atualizar(id int64, requisicao dto.VendaRequestDTO) (dto.VendaResponseDTO, error) {
+	antiga, err := s.repository.BuscarPorID(id)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if antiga == nil {
+		return dto.VendaResponseDTO{}, VendaNaoEncontrada(id)
+	}
+
+	produto, err := s.produtoRepository.BuscarPorID(requisicao.ProdutoID)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if produto == nil {
+		return dto.VendaResponseDTO{}, ProdutoNaoEncontrado(requisicao.ProdutoID)
+	}
+	canal, err := s.canalRepository.BuscarPorID(requisicao.CanalID)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if canal == nil {
+		return dto.VendaResponseDTO{}, CanalNaoEncontrado(requisicao.CanalID)
+	}
+
+	err = conferirR2(*produto, *canal, requisicao.PrecoUnitarioCentavos)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	disponivel := *produto
+	if produto.ID == antiga.ProdutoID {
+		disponivel.Estoque += antiga.Quantidade
+	}
+	err = conferirEstoque(disponivel, *canal, requisicao.Quantidade)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+
+	nova := s.mapper.ParaEntidade(requisicao)
+	nova.ID = antiga.ID
+	nova.VendidaEm = antiga.VendidaEm
+	nova.VendedorID = antiga.VendedorID
+
+	atualizou, err := s.repository.AtualizarAjustandoEstoque(*antiga, &nova, canal.EstoqueSeguranca)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if !atualizou {
+		return dto.VendaResponseDTO{}, &RegraDeNegocioError{Mensagem: "R1: outra venda deste produto descontou o estoque ao mesmo tempo, confira o estoque e tente de novo"}
+	}
+	return s.montarResposta(nova)
+}
+
+// Remover desfaz a venda e devolve a quantidade ao estoque do produto.
+func (s *VendaService) Remover(id int64) error {
+	venda, err := s.repository.BuscarPorID(id)
+	if err != nil {
+		return err
+	}
+	if venda == nil {
+		return VendaNaoEncontrada(id)
+	}
+	return s.repository.RemoverDevolvendoEstoque(*venda)
+}
+
+func (s *VendaService) montarResposta(venda model.Venda) (dto.VendaResponseDTO, error) {
+	produto, err := s.produtoRepository.BuscarPorID(venda.ProdutoID)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if produto == nil {
+		return dto.VendaResponseDTO{}, ProdutoNaoEncontrado(venda.ProdutoID)
+	}
+	canal, err := s.canalRepository.BuscarPorID(venda.CanalID)
+	if err != nil {
+		return dto.VendaResponseDTO{}, err
+	}
+	if canal == nil {
+		return dto.VendaResponseDTO{}, CanalNaoEncontrado(venda.CanalID)
+	}
 	recebido := recebidoCentavos(venda.PrecoUnitarioCentavos, venda.Quantidade, canal.TaxaPercentual)
 	return s.mapper.ParaResposta(venda, *produto, *canal, recebido), nil
 }

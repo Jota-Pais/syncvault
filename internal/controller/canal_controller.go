@@ -1,6 +1,6 @@
 // CAMADA: Controller
 // RESPONSABILIDADE: receber as requisições de /canais e devolver status e corpo.
-// ROTAS ATENDIDAS: GET /canais.
+// ROTAS ATENDIDAS: POST, GET, PUT e DELETE de /canais.
 // SITUAÇÃO: implementada.
 
 package controller
@@ -8,6 +8,7 @@ package controller
 import (
 	"net/http"
 
+	"syncvault/internal/dto"
 	"syncvault/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -22,8 +23,13 @@ func NovoCanalController(service *service.CanalService) *CanalController {
 }
 
 // RegistrarRotas liga cada verbo e caminho de /canais a um método deste controller.
-func (c *CanalController) RegistrarRotas(r *gin.Engine) {
-	r.GET("/canais", c.Listar)
+func (c *CanalController) RegistrarRotas(r *gin.Engine, protecao ...gin.HandlerFunc) {
+	canais := r.Group("/canais")
+	canais.POST("", protegida(protecao, c.Criar)...)
+	canais.GET("", c.Listar)
+	canais.GET("/:id", c.BuscarPorID)
+	canais.PUT("/:id", protegida(protecao, c.Atualizar)...)
+	canais.DELETE("/:id", protegida(protecao, c.Remover)...)
 }
 
 // Listar atende GET /canais.
@@ -41,4 +47,116 @@ func (c *CanalController) Listar(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, resposta)
+}
+
+// @Summary     Cadastra um canal
+// @Description Cadastra um canal de venda com a taxa e o estoque de seguranca. So o lojista.
+// @Tags        canais
+// @Accept      json
+// @Produce     json
+// @Security    BearerAuth
+// @Param       canal body     dto.CanalRequestDTO true "Canal a cadastrar"
+// @Success     201   {object} dto.CanalResponseDTO
+// @Failure     400   {object} dto.ErroDTO
+// @Failure     401   {object} dto.ErroDTO
+// @Failure     403   {object} dto.ErroDTO
+// @Router      /canais [post]
+func (c *CanalController) Criar(ctx *gin.Context) {
+	var requisicao dto.CanalRequestDTO
+	err := ctx.ShouldBindJSON(&requisicao)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.Criar(requisicao)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+	ctx.JSON(http.StatusCreated, resposta)
+}
+
+// @Summary     Busca um canal
+// @Tags        canais
+// @Produce     json
+// @Param       id  path     int true "Id do canal"
+// @Success     200 {object} dto.CanalResponseDTO
+// @Failure     400 {object} dto.ErroDTO
+// @Failure     404 {object} dto.ErroDTO
+// @Router      /canais/{id} [get]
+func (c *CanalController) BuscarPorID(ctx *gin.Context) {
+	id, err := lerID(ctx)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.BuscarPorID(id)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, resposta)
+}
+
+// @Summary     Altera um canal
+// @Description Troca nome, taxa e estoque de seguranca do canal. So o lojista.
+// @Tags        canais
+// @Accept      json
+// @Produce     json
+// @Security    BearerAuth
+// @Param       id    path     int                 true "Id do canal"
+// @Param       canal body     dto.CanalRequestDTO true "Dados novos do canal"
+// @Success     200   {object} dto.CanalResponseDTO
+// @Failure     400   {object} dto.ErroDTO
+// @Failure     401   {object} dto.ErroDTO
+// @Failure     403   {object} dto.ErroDTO
+// @Failure     404   {object} dto.ErroDTO
+// @Router      /canais/{id} [put]
+func (c *CanalController) Atualizar(ctx *gin.Context) {
+	id, err := lerID(ctx)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+	var requisicao dto.CanalRequestDTO
+	err = ctx.ShouldBindJSON(&requisicao)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	resposta, err := c.service.Atualizar(id, requisicao)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, resposta)
+}
+
+// @Summary     Remove um canal
+// @Description Remove um canal sem vendas. Canal com venda registrada devolve 400. So o lojista.
+// @Tags        canais
+// @Security    BearerAuth
+// @Param       id  path int true "Id do canal"
+// @Success     204
+// @Failure     400 {object} dto.ErroDTO
+// @Failure     401 {object} dto.ErroDTO
+// @Failure     403 {object} dto.ErroDTO
+// @Failure     404 {object} dto.ErroDTO
+// @Router      /canais/{id} [delete]
+func (c *CanalController) Remover(ctx *gin.Context) {
+	id, err := lerID(ctx)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+	err = c.service.Remover(id)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
 }

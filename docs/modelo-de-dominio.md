@@ -52,12 +52,32 @@ A venda de um produto, registrada por um canal.
 | `PrecoUnitarioCentavos` | `int64` | `preco_unitario_centavos` | sim | Maior que zero. O preço praticado neste canal; descontada a taxa, não pode ficar abaixo do custo (R2) |
 | `VendidaEm` | `time.Time` | `vendida_em` | sim | A API preenche com o momento da venda; o cliente não envia |
 
+### Usuário
+
+Quem entra no sistema (carta C4, Guardião). O papel diz o que a pessoa pode fazer: o **lojista** cadastra produtos e registra vendas; o **vendedor** só registra vendas. Não existe rota para criar usuário: os dois de teste nascem na migration 6.
+
+| E-mail | Senha | Papel |
+|---|---|---|
+| `lojista@syncvault.local` | `lojista123` | LOJISTA |
+| `vendedor@syncvault.local` | `vendedor123` | VENDEDOR |
+
+| Atributo | Tipo Go | Coluna | Obrigatório | Regra |
+|---|---|---|---|---|
+| `ID` | `int64` | `id` | sim | Gerado pelo banco |
+| `Nome` | `string` | `nome` | sim | Até 100 caracteres |
+| `Email` | `string` | `email` | sim | Único: duas contas não podem ter o mesmo e-mail. É o que se digita no login |
+| `SenhaHash` | `string` | `senha_hash` | sim | O hash da senha, nunca a senha. Formato `pbkdf2-sha256$600000$<salt>$<hash>`, gerado por `service.GerarHash` |
+| `Papel` | `string` | `papel` | sim | `LOJISTA` ou `VENDEDOR` |
+
+**Como a senha é guardada.** `service/senha.go` usa o PBKDF2 com SHA-256 da biblioteca padrão do Go (`crypto/pbkdf2`), com 600 mil iterações e um salt aleatório de 16 bytes a cada hash. As iterações deixam cada tentativa lenta de propósito, o que torna caro adivinhar senhas a partir de um hash vazado; o salt faz duas pessoas com a mesma senha terem hashes diferentes. Na hora do login, `ConferirSenha` refaz a conta com o salt guardado e compara com `subtle.ConstantTimeCompare`, que leva o mesmo tempo acerte ou erre. Para gerar o hash de uma senha nova: `go run ./cmd/gerar-hash <senha>`.
+
 ## Relacionamentos
 
 | De | Para | Tipo | No banco | No código |
 |---|---|---|---|---|
 | Venda | Produto | muitos para um | `vendas.produto_id` referencia `produtos(id)` | Campo `ProdutoID` na struct `Venda` |
 | Venda | Canal | muitos para um | `vendas.canal_id` referencia `canais(id)` | Campo `CanalID` na struct `Venda` |
+| Venda | Usuário | muitos para um | `vendas.vendedor_id` referencia `usuarios(id)`: quem registrou a venda, lido do token | Coluna criada pela migration 7, junto com a proteção das rotas |
 
 ## Diagrama ER
 
@@ -65,6 +85,7 @@ A venda de um produto, registrada por um canal.
 erDiagram
     PRODUTOS ||--o{ VENDAS : "aparece em"
     CANAIS ||--o{ VENDAS : "registra"
+    USUARIOS ||--o{ VENDAS : "vende"
 
     PRODUTOS {
         bigint id PK
@@ -82,13 +103,21 @@ erDiagram
         bigint id PK
         bigint produto_id FK
         bigint canal_id FK
+        bigint vendedor_id FK
         integer quantidade
         bigint preco_unitario_centavos
         timestamptz vendida_em
     }
+    USUARIOS {
+        bigint id PK
+        varchar nome
+        varchar email UK
+        varchar senha_hash
+        varchar papel
+    }
 ```
 
-Como ler: `||--o{` é "um para muitos". Um produto aparece em zero ou várias vendas, e cada venda é de exatamente um produto. O mesmo vale para canal e venda.
+Como ler: `||--o{` é "um para muitos". Um produto aparece em zero ou várias vendas, e cada venda é de exatamente um produto. O mesmo vale para canal e venda, e para usuário e venda: cada venda guarda quem a registrou.
 
 ## Migrations
 
@@ -100,3 +129,5 @@ Ficam em `migrations/`, uma tabela por arquivo, no formato do golang-migrate: `<
 | 2 | `000002_criar_canais.up.sql` | Tabela `canais` |
 | 3 | `000003_criar_vendas.up.sql` | Tabela `vendas`, com as duas chaves estrangeiras |
 | 4 | `000004_cadastrar_canais.up.sql` | Os três canais da loja: Balcão, Mercado Livre e Shopee |
+| 5 | `000005_criar_usuarios.up.sql` | Tabela `usuarios`, com o e-mail único |
+| 6 | `000006_cadastrar_usuarios.up.sql` | Os dois usuários de teste: o lojista e o vendedor |

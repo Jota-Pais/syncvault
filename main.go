@@ -35,6 +35,7 @@ func main() {
 	produtoRepository := repository.NovoProdutoRepository(db)
 	canalRepository := repository.NovoCanalRepository(db)
 	vendaRepository := repository.NovoVendaRepository(db)
+	usuarioRepository := repository.NovoUsuarioRepository(db)
 
 	produtoMapper := mapper.NovoProdutoMapper()
 	canalMapper := mapper.NovoCanalMapper()
@@ -44,14 +45,18 @@ func main() {
 	canalService := service.NovoCanalService(canalRepository, canalMapper)
 	vendaService := service.NovoVendaService(vendaRepository, produtoRepository, canalRepository, vendaMapper)
 	tokenService := service.NovoTokenService(config.SegredoDoToken(), config.ValidadeDoToken)
+	authService := service.NovoAuthService(usuarioRepository, tokenService)
 
 	produtoController := controller.NovoProdutoController(produtoService)
 	canalController := controller.NovoCanalController(canalService)
 	vendaController := controller.NovoVendaController(vendaService)
+	authController := controller.NovoAuthController(authService)
 
 	r := gin.Default()
 	r.Use(controller.TratarErros())
 	config.RegistrarSwagger(r)
+
+	authController.RegistrarRotas(r)
 
 	autenticar := middleware.Autenticar(tokenService)
 	produtoController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista))

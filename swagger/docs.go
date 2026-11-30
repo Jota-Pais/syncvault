@@ -63,7 +63,7 @@ const docTemplate = `{
         },
         "/canais": {
             "get": {
-                "description": "Lista os canais de venda, com a taxa e o estoque de segurança de cada um. É daqui que sai o canalId de uma venda.",
+                "description": "Lista os canais de venda em paginas, com a taxa e o estoque de segurança de cada um. É daqui que sai o canalId de uma venda. O sort aceita id, nome, taxaPercentual e estoqueSeguranca.",
                 "produces": [
                     "application/json"
                 ],
@@ -71,14 +71,45 @@ const docTemplate = `{
                     "canais"
                 ],
                 "summary": "Lista os canais",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Numero da pagina, comeca em 0",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por pagina, de 1 a 100",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Campo e direcao, como taxaPercentual,desc",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Parte do nome, sem diferenciar maiusculas",
+                        "name": "nome",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.CanalResponseDTO"
-                            }
+                            "$ref": "#/definitions/dto.PaginaDTO-dto_CanalResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
                         }
                     }
                 }
@@ -299,7 +330,7 @@ const docTemplate = `{
         },
         "/produtos": {
             "get": {
-                "description": "Lista todos os produtos, com o estoque atual. Sem produto, devolve lista vazia.",
+                "description": "Lista os produtos em paginas, com o estoque atual. Os filtros sao opcionais. O sort aceita id, nome, custoCentavos e estoque.",
                 "produces": [
                     "application/json"
                 ],
@@ -307,14 +338,51 @@ const docTemplate = `{
                     "produtos"
                 ],
                 "summary": "Lista os produtos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Numero da pagina, comeca em 0",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por pagina, de 1 a 100",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Campo e direcao, como nome,asc ou estoque,desc",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Parte do nome, sem diferenciar maiusculas",
+                        "name": "nome",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "So produtos com estoque ate este valor",
+                        "name": "estoqueMax",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.ProdutoResponseDTO"
-                            }
+                            "$ref": "#/definitions/dto.PaginaDTO-dto_ProdutoResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
                         }
                     }
                 }
@@ -535,7 +603,7 @@ const docTemplate = `{
         },
         "/vendas": {
             "get": {
-                "description": "Lista todas as vendas, de todos os canais. Sem venda, devolve lista vazia.",
+                "description": "Lista as vendas de todos os canais em paginas. Os filtros sao opcionais e se somam. O sort aceita id, quantidade, precoUnitarioCentavos e vendidaEm.",
                 "produces": [
                     "application/json"
                 ],
@@ -543,14 +611,69 @@ const docTemplate = `{
                     "vendas"
                 ],
                 "summary": "Lista as vendas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Numero da pagina, comeca em 0",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por pagina, de 1 a 100",
+                        "name": "size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Campo e direcao, como vendidaEm,desc",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "So vendas deste produto",
+                        "name": "produtoId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "So vendas deste canal",
+                        "name": "canalId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "So vendas registradas por este usuario",
+                        "name": "vendedorId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Desde esta data, no formato ano, mes e dia",
+                        "name": "de",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Ate esta data, inclusive, no mesmo formato",
+                        "name": "ate",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.VendaResponseDTO"
-                            }
+                            "$ref": "#/definitions/dto.PaginaDTO-dto_VendaResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErroDTO"
                         }
                     }
                 }
@@ -885,6 +1008,87 @@ const docTemplate = `{
                 "senha": {
                     "type": "string",
                     "example": "vendedor123"
+                }
+            }
+        },
+        "dto.PaginaDTO-dto_CanalResponseDTO": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.CanalResponseDTO"
+                    }
+                },
+                "number": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "size": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "totalElements": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "totalPages": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "dto.PaginaDTO-dto_ProdutoResponseDTO": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ProdutoResponseDTO"
+                    }
+                },
+                "number": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "size": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "totalElements": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "totalPages": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "dto.PaginaDTO-dto_VendaResponseDTO": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.VendaResponseDTO"
+                    }
+                },
+                "number": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "size": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "totalElements": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "totalPages": {
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },

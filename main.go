@@ -56,7 +56,7 @@ func main() {
 	autenticar := middleware.Autenticar(tokenService)
 	produtoController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista))
 	canalController.RegistrarRotas(r)
-	vendaController.RegistrarRotas(r)
+	vendaController.RegistrarRotas(r, autenticar, middleware.ExigirPapel(model.PapelLojista, model.PapelVendedor))
 
 	log.Println("SyncVault no ar: http://localhost:8080/swagger/index.html")
 	err = r.Run(":8080")

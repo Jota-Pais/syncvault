@@ -3,9 +3,6 @@
 /syncvault
 /bin/
 
-# Variáveis de ambiente locais
-.env
-
 # Editores
 .idea/
 .vscode/

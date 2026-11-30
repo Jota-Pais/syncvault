@@ -12,12 +12,10 @@ services:
     container_name: syncvault-postgres
     # Define as variáveis que o PostgreSQL lê na primeira inicialização.
     environment:
-      # Cria o banco lógico usado pela aplicação.
-      POSTGRES_DB: projeto
-      # Cria o usuário dono do banco.
-      POSTGRES_USER: projeto
-      # Define a senha do usuário do banco (valor local, só para desenvolvimento).
-      POSTGRES_PASSWORD: projeto
+      # Os valores vem do arquivo .env da raiz.
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     # Publica a porta interna do banco no computador host.
     ports:
       # Usa 5439 no host: 5433 a 5436 são das Aulas 08 e 09, 5438 é o exemplo da biblioteca
@@ -30,7 +28,7 @@ services:
     # Verifica se o PostgreSQL está pronto para receber conexões.
     healthcheck:
       # Executa o comando oficial de verificação do PostgreSQL.
-      test: ["CMD-SHELL", "pg_isready -U projeto -d projeto"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       # Aguarda cinco segundos entre verificações.
       interval: 5s
       # Interrompe uma verificação que demorar mais que cinco segundos.
@@ -48,8 +46,8 @@ services:
     container_name: syncvault-api
     # Lá dentro, o banco se chama postgres (o nome do serviço) e usa a porta 5432.
     environment:
-      DATABASE_URL: postgres://projeto:projeto@postgres:5432/projeto?sslmode=disable
-      JWT_SECRET: syncvault_segredo_do_docker_so_para_desenvolvimento
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET}
     # Publica a API na porta 8080 do computador host.
     ports:
       - "8080:8080"

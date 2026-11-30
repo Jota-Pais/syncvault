@@ -15,6 +15,8 @@ import (
 )
 
 func main() {
+	config.CarregarEnv(".env")
+
 	db, err := config.ConectarBanco()
 	if err != nil {
 		log.Fatal("não conectou no banco: ", err)
